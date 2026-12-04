@@ -1,0 +1,1830 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BAP Log: your club's breeder award spawns, counted to the day</title>
+<meta name="description" content="Free BAP tracker for aquarium club members. Log each spawn, see the day your club wants the fry counted, add it to your phone calendar, track your points to the next breeder level, and copy the report into your club's BAP form.">
+<link rel="canonical" href="https://samsbench.com/bap-log/">
+<meta property="og:title" content="BAP Log: count day, points and the report for your club's form">
+<meta property="og:description" content="Log a spawn, get the count day on your calendar, and paste a finished BAP report into your club's form. Free, no sign-up.">
+<meta property="og:url" content="https://samsbench.com/bap-log/">
+<meta property="og:image" content="https://samsbench.com/bap-log/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@600;700&family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --water:#0e3a45; --water2:#15505e; --waterInk:#f2f7f5; --page:#e6eeeb; --tag:#fffaf0; --tagLine:#d9ccb0; --ink:#10262c; --ink2:#2e4850;
+  --fry:#e8742a; --fryInk:#2a1203; --due:#b4371c; --dueBg:#fde7df; --ok:#22693f; --okBg:#e0f0e5; --wait:#5a4a12; --waitBg:#fbf1cf;
+  --sent:#24508f; --sentBg:#e3ebf8; --line:#c9d6d2; --focus:#1d4ed8;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:"Zilla Slab",Rockwell,Georgia,serif;line-height:1.08;margin:0}
+h1{font-weight:700;font-size:clamp(34px,6vw,60px)}
+h2{font-weight:700;font-size:clamp(23px,3.2vw,32px)}
+h3{font-weight:700;font-size:21px}
+p{margin:.4em 0}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--fryInk);background:var(--fry);color:var(--fryInk);font-weight:700;text-decoration:none;line-height:1.2}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent;border-color:currentColor}
+.btn.small{min-height:36px;padding:4px 12px;font-size:15px;border-radius:8px}
+.btn.plain{background:#fff;border-color:var(--line);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-weight:600}
+input,select,textarea{border:1.5px solid #9fb3ad;border-radius:8px;background:#fff;padding:8px 10px;min-height:42px;width:100%}
+textarea{min-height:70px;resize:vertical}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+
+/* top band: the water */
+.top{background:var(--water);color:var(--waterInk)}
+.nav{display:flex;align-items:center;gap:12px;padding:14px 0}
+.logo{display:flex;align-items:center;gap:8px;font-family:"Zilla Slab",serif;font-weight:700;font-size:22px;text-decoration:none}
+.logo svg{width:30px;height:30px}
+.sp{flex:1}
+.nav a.pro{font-weight:700}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;padding:18px 0 34px;align-items:end}
+.hero p.lead{font-size:19px;max-width:34em;margin-top:12px}
+.clubbox{background:var(--water2);border:1.5px solid #3d7a88;border-radius:14px;padding:16px}
+.clubbox label{display:block;margin-bottom:6px}
+.clubbox select{background:#fff;color:var(--ink)}
+.rule{margin-top:10px;font-size:15px}
+.rule b{color:#ffd8bd}
+.clubbox .row{margin-top:10px}
+.clubbox .btn.ghost{color:var(--waterInk)}
+
+/* points meter */
+.meter{background:var(--tag);border:1.5px solid var(--tagLine);border-radius:14px;padding:16px 18px;margin:-18px 0 22px;position:relative;box-shadow:0 6px 18px rgba(14,58,69,.12)}
+.meter .big{font-family:"Zilla Slab",serif;font-weight:700;font-size:34px;line-height:1}
+.meter .lvl{font-weight:700}
+.bar{height:14px;border-radius:7px;background:#e7dcc3;overflow:hidden;margin:10px 0 6px;display:flex}
+.bar i{display:block;height:100%}
+.bar .a{background:var(--ok)} .bar .p{background:#6b8fc9} .bar .r{background:var(--fry)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0;background:var(--c)}
+
+/* the rack of tank tags */
+.rackhead{display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between;margin:6px 0 12px}
+.today{font-weight:600}
+.rack{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.tagc{background:var(--tag);border:1.5px solid var(--tagLine);border-radius:6px 16px 16px 6px;padding:14px 16px 14px 30px;position:relative}
+.tagc::before{content:"";position:absolute;left:10px;top:18px;width:10px;height:10px;border-radius:50%;background:var(--page);border:1.5px solid var(--tagLine)}
+.tagc.ex{border-style:dashed}
+.tagc h3{font-size:20px;word-break:break-word}
+.tagc .sci{font-style:italic}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--bg);color:var(--fg);border:1px solid var(--fg)}
+.st-due{--bg:var(--dueBg);--fg:var(--due)} .st-ready{--bg:var(--okBg);--fg:var(--ok)} .st-short{--bg:var(--dueBg);--fg:var(--due)}
+.st-growing{--bg:#fff;--fg:var(--ink2)} .st-waiting{--bg:var(--waitBg);--fg:var(--wait)} .st-submitted{--bg:var(--sentBg);--fg:var(--sent)}
+.st-approved{--bg:var(--okBg);--fg:var(--ok)} .st-lost{--bg:#eee;--fg:#555}
+.days{display:grid;grid-template-columns:repeat(30,1fr);gap:2px;margin:10px 0 4px;max-width:330px}
+.days i{display:block;aspect-ratio:1;border-radius:50%;background:#e4d9c0}
+.days i.on{background:var(--water2)} .days i.end{box-shadow:0 0 0 2px var(--fry)}
+.daysTxt{font-size:15px}
+.tagc .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pts{float:right;font-family:"Zilla Slab",serif;font-weight:700;font-size:20px;margin-left:8px}
+.dupe{color:var(--due);font-size:14px;font-weight:600}
+.empty{background:var(--tag);border:1.5px dashed var(--tagLine);border-radius:14px;padding:22px;text-align:center}
+
+/* editor */
+.ed{margin-top:12px;border-top:1.5px dashed var(--tagLine);padding-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ed .f{display:flex;flex-direction:column;gap:3px}
+.ed .f.w{grid-column:1/-1}
+.ed .f label{font-size:14px}
+.ed .hint{font-size:13.5px;color:var(--ink2)}
+details.more{grid-column:1/-1}
+details.more summary{cursor:pointer;font-weight:700;padding:6px 0}
+details.more .in{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* report */
+#report{background:#fff;border:2px solid var(--water);border-radius:14px;margin:24px 0;padding:18px}
+#report table{width:100%;border-collapse:collapse}
+#report td{border-top:1px solid var(--line);padding:7px 6px;vertical-align:top}
+#report td.k{font-weight:600;width:38%}
+#report td.c{width:1%;white-space:nowrap}
+.miss{background:var(--waitBg);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:15px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:26px 0}
+.card{background:var(--tag);border:1.5px solid var(--tagLine);border-radius:14px;padding:18px}
+.card .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.card .f{display:flex;flex-direction:column;gap:3px}
+.rules table{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}
+.rules td,.rules th{text-align:left;padding:4px 6px;border-top:1px solid var(--tagLine)}
+.rules input{min-height:34px;padding:4px 8px}
+#proSec{background:var(--water);color:var(--waterInk);border-radius:16px;padding:22px;margin:28px 0}
+#proSec .cols{display:grid;grid-template-columns:1.1fr 1fr;gap:24px}
+#proSec .price{font-family:"Zilla Slab",serif;font-size:40px;font-weight:700}
+#proSec input{color:var(--ink)}
+#proSec .btn.ghost{color:var(--waterInk)}
+.ok{color:#bff0cf;font-weight:700} .err{color:#ffd2c4;font-weight:700}
+.card .ok{color:var(--ok)} .card .err{color:var(--due)}
+footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;z-index:9}
+#toast.on{opacity:1}
+#printArea{display:none}
+@media (max-width:760px){
+  .hero,.cards,#proSec .cols{grid-template-columns:1fr}
+  .ed,details.more .in,.card .g2{grid-template-columns:1fr}
+  .rack{grid-template-columns:1fr}
+  #report td.k{width:auto;display:block;border:0;padding-bottom:0}
+  #report td{display:block}
+  #report tr{display:block;border-top:1px solid var(--line);padding:4px 0}
+  #report td.c{width:auto}
+}
+@media print{
+  body{background:#fff}
+  body > *:not(#printArea){display:none!important}
+  #printArea{display:block;font:12pt/1.4 Georgia,serif;color:#000}
+  #printArea table{width:100%;border-collapse:collapse}
+  #printArea td{border:1px solid #000;padding:5px 8px;vertical-align:top}
+  #printArea td.k{width:35%;font-weight:bold}
+  #printArea .sig{margin-top:28px;display:flex;gap:40px}
+  #printArea .sig div{flex:1;border-top:1px solid #000;padding-top:4px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="wrap">
+    <div class="nav">
+      <a class="logo" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="5" fill="#fffaf0"/><circle cx="9" cy="11" r="2.2" fill="#0e3a45"/><path d="M13 19c3-5 8-5 11 0-3 5-8 5-11 0z" fill="#e8742a"/><path d="M13 19l-4-3v6z" fill="#e8742a"/><circle cx="21" cy="18.4" r="1" fill="#2a1203"/></svg>BAP Log</a>
+      <span class="sp"></span><a class="pro" href="#proSec">Pro</a>
+    </div>
+    <div class="hero">
+      <div>
+        <h1>Every spawn, counted on the right day.</h1>
+        <p class="lead">Log each spawn for your club's Breeder Award Program. BAP Log works out the day your club wants the fry counted, puts it on your phone calendar, adds up your points to the next level, and writes the report for your club's form.</p>
+      </div>
+      <div class="clubbox">
+        <label for="club">Your club's BAP rules</label>
+        <select id="club"></select>
+        <p class="rule" id="ruleLine"></p>
+        <div class="row"><button class="btn ghost small" id="btnRules" aria-expanded="false" aria-controls="rulesSec">Check or change these rules</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <section class="meter" id="meter" aria-label="Your BAP points"></section>
+
+  <section aria-labelledby="hRack">
+    <div class="rackhead">
+      <div><h2 id="hRack">Your spawns</h2><p class="today" id="todayLine"></p></div>
+      <div class="row"><button class="btn" id="btnAdd">+ Log a spawn</button></div>
+    </div>
+    <div class="rack" id="rack"></div>
+  </section>
+
+  <section id="report" hidden aria-labelledby="hRep">
+    <div class="row" style="justify-content:space-between"><h2 id="hRep">BAP report</h2><button class="btn plain small" id="btnRepClose">Close</button></div>
+    <p>Copy each line into the matching box on your club's form, or copy it all for an email to your BAP chair.</p>
+    <div id="repMiss"></div>
+    <table id="repTable"></table>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="btnCopyAll">Copy the whole report</button>
+      <button class="btn plain" id="btnPrint">Print / save as PDF</button>
+      <a class="btn plain" id="formLink" href="#" target="_blank" rel="noopener" hidden>Open your club's form</a>
+      <button class="btn plain" id="btnMarkSent">I've sent it</button>
+    </div>
+  </section>
+
+  <div class="cards">
+    <section class="card" aria-labelledby="hMe">
+      <h3 id="hMe">Your details for the form</h3>
+      <p>Filled into every report. Kept on this device only.</p>
+      <div class="g2">
+        <div class="f"><label for="meName">Name</label><input id="meName" autocomplete="name"></div>
+        <div class="f"><label for="meNum">Member number</label><input id="meNum"></div>
+        <div class="f"><label for="meEmail">Email</label><input id="meEmail" type="email" autocomplete="email"></div>
+        <div class="f"><label for="mePhone">Phone</label><input id="mePhone" type="tel" autocomplete="tel"></div>
+        <div class="f" id="meClubF" hidden><label for="meClub">Club name</label><input id="meClub"></div>
+      </div>
+    </section>
+    <section class="card" id="shareSec" aria-labelledby="hShare">
+      <h3 id="hShare">Know someone working on their BAP?</h3>
+      <p>Send them the link. It's free to use, nothing to install, no sign-up.</p>
+      <div class="row" style="margin-top:10px"><button class="btn plain" id="btnShare">Copy the link</button></div>
+    </section>
+  </div>
+
+  <section class="card rules" id="rulesSec" hidden aria-labelledby="hRules">
+    <div class="row" style="justify-content:space-between"><h3 id="hRules">BAP rules used for your counts and points</h3><button class="btn plain small" id="btnRulesClose">Done</button></div>
+    <p id="rulesSrc"></p>
+    <p>Rules change. If your club's page says something different, change it here; your change is kept on this device and the club's page wins.</p>
+    <div class="g2">
+      <div class="f"><label for="rFrom">Count the days from</label><select id="rFrom"><option value="spawn">the day of the spawn</option><option value="hatch">the day the fry hatch or are born</option><option value="free">the day the fry swim free</option></select></div>
+      <div class="f"><label for="rDays">Days to keep the fry</label><input id="rDays" inputmode="numeric"></div>
+      <div class="f"><label for="rMin">Fewest fry that count</label><input id="rMin" inputmode="numeric"></div>
+      <div class="f"><label for="rForm">Link to the club's BAP form (optional)</label><input id="rForm" type="url" placeholder="https://"></div>
+    </div>
+    <h3 style="margin-top:14px;font-size:18px">Classes and points</h3>
+    <table><thead><tr><th>Class</th><th>Points</th><th>Fish in it (your note)</th></tr></thead><tbody id="rClasses"></tbody></table>
+    <div class="row" style="margin-top:6px"><button class="btn plain small" id="btnAddClass">+ Class</button></div>
+    <h3 style="margin-top:14px;font-size:18px">Award levels</h3>
+    <table><thead><tr><th>Level</th><th>Points</th></tr></thead><tbody id="rLevels"></tbody></table>
+    <div class="row" style="margin-top:6px"><button class="btn plain small" id="btnAddLevel">+ Level</button><button class="btn plain small" id="btnResetRules">Back to the club's published rules</button></div>
+  </section>
+
+  <section id="proSec" aria-labelledby="hPro">
+    <div class="cols">
+      <div>
+        <h2 id="hPro">Pro: your whole fish room</h2>
+        <p><span class="price" id="proPrice">$9</span> once. No subscription.</p>
+        <ul>
+          <li>Every spawn, no limit, so your points add up across years. Free covers <span id="freeN">4</span>.</li>
+          <li>A printed report with signature lines for you and your witness.</li>
+          <li>A backup file you can open on a new phone or computer.</li>
+        </ul>
+        <div id="proState"></div>
+      </div>
+      <div id="proBuy">
+        <p><a class="btn" id="buyLink" href="#" target="_top">Get Pro for $9</a></p>
+        <p style="margin-top:4px">Secure checkout by Whop, a payment company. Card, Apple Pay or PayPal. Refund within 30 days if it isn't for you.</p>
+        <label for="proKey"><b>Already bought? Enter the email you paid with, or a gift code.</b></label>
+        <div class="row" style="margin-top:6px"><input type="email" id="proKey" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
+        <p id="proMsg" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="hData">
+    <h3 id="hData">Your log stays on this device</h3>
+    <p>Nothing you type is uploaded. It's saved in this browser, so it's here next time you open the page on this phone or computer. Clearing the browser's site data erases it, so make a backup file now and then.</p>
+    <div class="row" style="margin-top:8px"><button class="btn plain" id="btnBackup">Download a backup file</button><label class="btn plain" for="restoreFile" style="font-weight:700">Open a backup file</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
+  </section>
+
+  <footer class="site">
+    <p>BAP Log is made by Sam's Bench · <a href="https://samsbench.com/">samsbench.com</a>. It isn't run by any club: your BAP chair decides points and what counts.</p>
+    <p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p>
+  </footer>
+</main>
+<div id="printArea"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/*CORE-START*/
+var BAP = (function(){
+  'use strict';
+  var DAY = 864e5;
+  function isISO(s){ return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s; }
+  function addDays(iso, n){ return new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10); }
+  function diffDays(a, b){ return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / DAY); }   // b - a
+  function num(v){ var s = String(v == null ? '' : v).replace(/,/g, '').trim(); if(!/^-?\d+(\.\d+)?$/.test(s)) return NaN; return Number(s); }
+  function int0(v){ var n = num(v); return isFinite(n) && n >= 0 ? Math.floor(n) : NaN; }
+
+  /* The rule for one spawn: the club's, with this spawn's own "days" / "min fry" if the member typed one (species exceptions). */
+  function ruleFor(sp, club){
+    var d = int0(sp.days), m = int0(sp.minFry);
+    return {from: ['spawn', 'hatch', 'free'].indexOf(club.from) >= 0 ? club.from : 'spawn', days: isFinite(d) && d > 0 ? d : (club.days >= 0 ? club.days : 60), minFry: isFinite(m) && m > 0 ? m : club.minFry};
+  }
+  function dayZero(sp, club){ var r = ruleFor(sp, club); var z = r.from === 'free' ? sp.free : r.from === 'hatch' ? sp.hatched : sp.spawned; return isISO(z) ? z : ''; }
+  function countDate(sp, club){ var z = dayZero(sp, club), r = ruleFor(sp, club); return z && r.days >= 0 ? addDays(z, r.days) : ''; }
+
+  /* status of one spawn on `today`
+     lost      : marked lost
+     approved  : the club gave the points
+     submitted : sent to the club, waiting
+     ready     : counted with enough fry on/after count day -> build the report
+     short     : counted, fewer than the club's minimum
+     due       : count day reached, not counted yet
+     growing   : day zero known, count day still ahead
+     waiting   : no day zero yet (e.g. counts from free-swimming and that date isn't in) */
+  function status(sp, club, today){
+    if(sp.state === 'lost') return 'lost';
+    if(sp.state === 'approved') return 'approved';
+    if(sp.state === 'submitted') return 'submitted';
+    var cd = countDate(sp, club), r = ruleFor(sp, club), f = int0(sp.fry);
+    if(!cd) return 'waiting';
+    if(diffDays(today, cd) > 0) return 'growing';
+    if(isFinite(f)){ if(!r.minFry || f >= r.minFry) return 'ready'; return 'short'; }
+    return 'due';
+  }
+  function daysLeft(sp, club, today){ var cd = countDate(sp, club); return cd ? diffDays(today, cd) : null; }
+
+  function classOf(sp, club){ for(var i = 0; i < club.classes.length; i++) if(club.classes[i].k === sp.cls) return club.classes[i]; return null; }
+  /* points: the member's own number wins (the chair decides), else the class value; NaN = unknown */
+  function points(sp, club){
+    var own = num(sp.pts), c = classOf(sp, club), bonus = num(sp.bonus), base = isFinite(own) && own >= 0 ? own : c && isFinite(c.pts) ? c.pts : NaN;
+    return isFinite(base) && isFinite(bonus) && bonus > 0 ? base + bonus : base;   // bonus: first in club, article, CARES ... as the chair gives it
+  }
+  /* award ladder; club.every = {pts, name} adds one level per `pts` above the top (GSAS Master 1, 2, 3 ...) */
+  function levelAt(total, club){
+    var L = club.levels.slice().sort(function(a, b){ return a.pts - b.pts; }), got = null, next = null;
+    for(var i = 0; i < L.length; i++){ if(total >= L[i].pts) got = L[i]; else { next = L[i]; break; } }
+    if(!next && club.every && club.every.pts > 0 && L.length){
+      var top = L[L.length - 1], k = Math.floor((total - top.pts) / club.every.pts);
+      if(total >= top.pts && k >= 1) got = {name: club.every.name.replace('{n}', String(k + club.every.start - 1)), pts: top.pts + k * club.every.pts};
+      next = {name: club.every.name.replace('{n}', String(Math.max(k, 0) + club.every.start)), pts: top.pts + (Math.max(k, 0) + 1) * club.every.pts};
+    }
+    return {level: got, next: next, gap: next ? next.pts - total : 0};
+  }
+  /* species key for "points only once per species / color form" */
+  function speciesKey(sp){ return (String(sp.sci || sp.common || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + '|' + String(sp.variant || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()); }
+  function totals(spawns, club, today){
+    var t = {approved: 0, pending: 0, ready: 0, unknown: 0, species: 0, dupes: {}}, seen = {};
+    spawns.forEach(function(sp){
+      var st = status(sp, club, today), p = points(sp, club), k = speciesKey(sp);
+      if(st === 'lost') return;
+      if(k !== '|'){ if(seen[k] && club.once) t.dupes[sp.id] = seen[k]; else seen[k] = sp.id; }
+      if(t.dupes[sp.id]) return;   // a second spawn of the same species earns nothing where points are once per species
+      if(!isFinite(p)){ if(st === 'approved' || st === 'submitted' || st === 'ready') t.unknown++; return; }
+      if(st === 'approved'){ t.approved += p; t.species++; }
+      else if(st === 'submitted') t.pending += p;
+      else if(st === 'ready') t.ready += p;
+    });
+    t.now = levelAt(t.approved, club);
+    t.ifAll = levelAt(t.approved + t.pending + t.ready, club);
+    return t;
+  }
+
+  var SPAWN_FIELDS = [
+    ['sci', 'Species (scientific name)'], ['common', 'Common name'], ['variant', 'Color form / variety'], ['cls', 'Class'],
+    ['spawned', 'Date of spawn'], ['hatched', 'Date fry hatched / born'], ['free', 'Date fry free-swimming'], ['countOn', 'Count date'], ['fry', 'Fry alive at count'],
+    ['eggs', 'Eggs / fry at first (approx.)'], ['method', 'Spawning method'], ['tank', 'Tank size'], ['temp', 'Temperature'],
+    ['ph', 'pH'], ['hard', 'Hardness (GH/KH or TDS)'], ['water', 'Water changes'], ['setup', 'Tank setup / spawning site'],
+    ['parentFood', 'Food for parents'], ['fryFood', 'First food for fry'], ['source', 'Where the parents came from'],
+    ['witness', 'Witness'], ['notes', 'Notes']
+  ];
+  /* report rows: [label, value] in the order a club form asks, only non-empty ones */
+  function reportRows(sp, club, me, today){
+    var rows = [], c = classOf(sp, club), p = points(sp, club), cd = countDate(sp, club);
+    function add(l, v){ v = String(v == null ? '' : v).trim(); if(v) rows.push([l, v]); }
+    add('Member name', me.name); add('Member number', me.num); add('Email', me.email); add('Phone', me.phone);
+    add('Club', club.id === 'custom' ? me.club : club.name); add('Date of report', today);
+    SPAWN_FIELDS.forEach(function(f){
+      var k = f[0];
+      if(k === 'cls'){ if(c) add('Class', c.name + (isFinite(p) ? ' (' + p + ' points' + (num(sp.bonus) > 0 ? ' with ' + num(sp.bonus) + ' bonus' : '') + ')' : '')); else if(isFinite(p)) add('Points claimed', String(p)); return; }
+      if(k === 'countOn'){ add(f[1], cd); return; }
+      add(f[1], sp[k]);
+    });
+    return rows;
+  }
+  function reportText(sp, club, me, today){
+    return 'BAP report\n' + reportRows(sp, club, me, today).map(function(r){ return r[0] + ': ' + r[1]; }).join('\n') + '\n';
+  }
+
+  /* calendar file: an all-day event on count day with a reminder the evening before (alarm at -PT15H from midnight = 9 am the day before) */
+  function icsEscape(s){ return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+  function fold(line){ var out = [], s = line; while(s.length > 73){ out.push(s.slice(0, 73)); s = ' ' + s.slice(73); } out.push(s); return out.join('\r\n'); }
+  function ics(sp, club, stampISO){
+    var cd = countDate(sp, club); if(!cd) return '';
+    var r = ruleFor(sp, club), d = cd.replace(/-/g, ''), d2 = addDays(cd, 1).replace(/-/g, ''), name = sp.common || sp.sci || 'spawn';
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//samsbench//BAP Log//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+      'UID:' + sp.id + '-' + d + '@samsbench.com', 'DTSTAMP:' + stampISO.replace(/[-:]/g, '').replace(/\.\d+/, ''),
+      'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + d2,
+      'SUMMARY:' + icsEscape('BAP count day: ' + name),
+      'DESCRIPTION:' + icsEscape('Day ' + r.days + ' from ' + ({free: 'free-swimming', hatch: 'hatching / birth', spawn: 'the spawn'})[r.from] + '. Count the fry' + (r.minFry ? ' (club minimum ' + r.minFry + ')' : '') + ', take a photo, and build the report in BAP Log: https://samsbench.com/bap-log/'),
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEscape('BAP count day tomorrow: ' + name), 'TRIGGER:-PT15H', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'];
+    return lines.map(fold).join('\r\n') + '\r\n';
+  }
+
+  return {isISO: isISO, addDays: addDays, diffDays: diffDays, num: num, ruleFor: ruleFor, dayZero: dayZero, countDate: countDate,
+          status: status, daysLeft: daysLeft, classOf: classOf, points: points, levelAt: levelAt, speciesKey: speciesKey, totals: totals,
+          SPAWN_FIELDS: SPAWN_FIELDS, reportRows: reportRows, reportText: reportText, ics: ics};
+})();
+/*CORE-END*/
+</script>
+<script>
+/* generated by tools/make_clubs.py from evidence/club_rules.json; edit those, not this */
+var CLUBS = [
+{
+"id": "bas-ma",
+"name": "Boston Aquarium Society (BAS)",
+"from": "hatch",
+"days": 30,
+"minFry": 6,
+"once": false,
+"witness": false,
+"form": "https://forms.gle/CYo3oz2eR1M9JL616",
+"src": "https://docs.google.com/document/d/1EXbIyDGkmy4j6S5vBQyZ0kN-Iafy-dXJVXn-Hs0Vv10/edit",
+"checked": "2026-12-04",
+"note": "Points come from the club's species list: type them in on each spawn. Repeat spawns and color varieties score reduced points here.",
+"classes": [],
+"levels": [
+{
+"name": "Novice",
+"pts": 50
+},
+{
+"name": "Intermediate",
+"pts": 100
+},
+{
+"name": "Advanced",
+"pts": 200
+},
+{
+"name": "Expert",
+"pts": 300
+},
+{
+"name": "Master",
+"pts": 500
+},
+{
+"name": "Master II",
+"pts": 700
+}
+],
+"every": {
+"pts": 200,
+"name": "Master {n}",
+"start": 3
+}
+},
+{
+"id": "basny",
+"name": "Brooklyn Aquarium Society (BAS)",
+"from": "spawn",
+"days": 60,
+"minFry": 6,
+"once": true,
+"witness": true,
+"form": "https://bap.basny.org/",
+"src": "https://bap.basny.org/guide",
+"checked": "2026-12-04",
+"note": "Your club runs its own BAP portal (bap.basny.org); use this to keep track and paste into it.",
+"classes": [
+{
+"k": "5points",
+"name": "5 points",
+"pts": 5,
+"eg": "breed over a wide range of conditions by themselves, e.g. guppy, platy"
+},
+{
+"k": "10points",
+"name": "10 points",
+"pts": 10,
+"eg": "easy given specific conditions, e.g. barbs, zebras, African mbuna"
+},
+{
+"k": "15points",
+"name": "15 points",
+"pts": 15,
+"eg": "moderate problems, e.g. Angelfish"
+},
+{
+"k": "20points",
+"name": "20 points",
+"pts": 20,
+"eg": "not/rarely bred or very difficult, e.g. Black Ghost, Neons, all marine species"
+}
+],
+"levels": [
+{
+"name": "Hobbyist",
+"pts": 25
+},
+{
+"name": "Breeder",
+"pts": 50
+},
+{
+"name": "Advanced Breeder",
+"pts": 100
+},
+{
+"name": "Master Breeder",
+"pts": 300
+},
+{
+"name": "Grand Master Breeder",
+"pts": 500
+},
+{
+"name": "Advanced Grand Master Breeder",
+"pts": 750
+},
+{
+"name": "Senior Grand Master Breeder",
+"pts": 1000
+},
+{
+"name": "Premier Breeder",
+"pts": 1500
+},
+{
+"name": "Senior Premier Breeder",
+"pts": 2000
+},
+{
+"name": "Grand Poobah Yoda Breeder",
+"pts": 4000
+}
+],
+"every": null
+},
+{
+"id": "cas",
+"name": "Calgary Aquarium Society (CAS)",
+"from": "free",
+"days": 60,
+"minFry": 10,
+"once": true,
+"witness": true,
+"form": "",
+"src": "https://www.calgaryaquariumsociety.com/additional-information/awards-programs",
+"checked": "2026-12-04",
+"note": "",
+"classes": [
+{
+"k": "ClassA",
+"name": "Class A",
+"pts": 5,
+"eg": "Betta splendens, paradise fish, Australian rainbowfish, white clouds, guppies, mollies, swordtails, Gambusia, Fundulus, non-rift-lake Haplochromis, other livebearers, common snails"
+},
+{
+"k": "ClassB",
+"name": "Class B",
+"pts": 10,
+"eg": "Other gouramis, American flagfish, Aphyosemion, bristlenose plecos, Epiplatys, Oryzias, giant danios, goodeids, halfbeaks, angelfish, other S. American cichlids, other African mouthbrooders"
+},
+{
+"k": "ClassC",
+"name": "Class C",
+"pts": 15,
+"eg": "True/chocolate/croaking/kissing/moonlight gouramis, Nothobranchius, Cynolebias, Cyprichromis, Rivulus, tiger barbs"
+},
+{
+"k": "ClassD",
+"name": "Class D",
+"pts": 20,
+"eg": "Corydoras, Otocinclus, discus, frontosa, Tropheus, Paracyprichromis, oscar, Uaru, arowanas, axolotls, hatchetfish, cardinal/neon tetras, pencilfish, Botia/coolie loaches, silver dollars, piranhas, sea"
+}
+],
+"levels": [
+{
+"name": "Novice",
+"pts": 25
+},
+{
+"name": "Intermediate",
+"pts": 50
+},
+{
+"name": "Advanced",
+"pts": 100
+},
+{
+"name": "Senior",
+"pts": 200
+},
+{
+"name": "Expert",
+"pts": 300
+},
+{
+"name": "Master Breeder",
+"pts": 500
+},
+{
+"name": "Grandmaster",
+"pts": 1000
+},
+{
+"name": "2000 Point Club",
+"pts": 2000
+}
+],
+"every": null
+},
+{
+"id": "coast",
+"name": "California's Organization of Aquatic Show Tropicals (COAST)",
+"from": "hatch",
+"days": 60,
+"minFry": 10,
+"once": true,
+"witness": true,
+"form": "https://coastfishclub.com/wp-content/uploads/2024/12/Coast-BAPform.pdf",
+"src": "https://coastfishclub.com/wp-content/uploads/2024/12/BAP-rules.pdf",
+"checked": "2026-12-04",
+"note": "",
+"classes": [
+{
+"k": "ClassA",
+"name": "Class A",
+"pts": 5,
+"eg": "raise and donate 10 fry"
+},
+{
+"k": "ClassB",
+"name": "Class B",
+"pts": 10,
+"eg": "raise and donate 8 fry"
+},
+{
+"k": "ClassC",
+"name": "Class C",
+"pts": 15,
+"eg": "raise and donate 6 fry"
+},
+{
+"k": "ClassD",
+"name": "Class D",
+"pts": 20,
+"eg": "raise and donate 4 fry; witness offered within 2 weeks"
+}
+],
+"levels": [
+{
+"name": "General Breeder",
+"pts": 50
+},
+{
+"name": "Advanced Breeder",
+"pts": 100
+},
+{
+"name": "Senior Breeder",
+"pts": 200
+},
+{
+"name": "Master Breeder",
+"pts": 300
+},
+{
+"name": "Grand Master Breeder",
+"pts": 500
+}
+],
+"every": null
+},
+{
+"id": "cca",
+"name": "Capital Cichlid Association (CCA)",
+"from": "hatch",
+"days": 60,
+"minFry": 6,
+"once": true,
+"witness": true,
+"form": "",
+"src": "https://www.capitalcichlids.org/forums/breeder/",
+"checked": "2026-12-04",
+"note": "Mouthbrooders count from the release of the fry.",
+"classes": [
+{
+"k": "CategoryA",
+"name": "Category A",
+"pts": 10,
+"eg": "easy to breed (e.g. Aulonocara, Pseudotropheus, Pelvicachromis pulcher, blue/green acaras)"
+},
+{
+"k": "CategoryB",
+"name": "Category B",
+"pts": 20,
+"eg": "more challenging (aggression, size, diet or water)"
+},
+{
+"k": "CategoryC",
+"name": "Category C",
+"pts": 30,
+"eg": "demanding; rare or uncommon"
+},
+{
+"k": "CategoryD",
+"name": "Category D",
+"pts": 50,
+"eg": "most demanding; rarely bred"
+}
+],
+"levels": [
+{
+"name": "Breeder (Level 1)",
+"pts": 70
+},
+{
+"name": "Breeder (Level 2)",
+"pts": 150
+},
+{
+"name": "Intermediate Breeder (Level 1)",
+"pts": 250
+},
+{
+"name": "Intermediate Breeder (Level 2)",
+"pts": 350
+},
+{
+"name": "Advanced Breeder (Level 1)",
+"pts": 500
+},
+{
+"name": "Advanced Breeder (Level 2)",
+"pts": 1000
+},
+{
+"name": "Master Breeder",
+"pts": 1500
+},
+{
+"name": "Grand Master",
+"pts": 2000
+}
+],
+"every": null
+},
+{
+"id": "ccac",
+"name": "Circle City Aquarium Club (Indianapolis) (CCAC)",
+"from": "hatch",
+"days": 60,
+"minFry": 10,
+"once": true,
+"witness": true,
+"form": "https://www.ccacaqclub.org/wp-content/uploads/2022/04/BAP-Form-Rev-B.pdf",
+"src": "https://www.ccacaqclub.org/wp-content/uploads/2024/03/CCAC-Breeder-Award-Program-Rules-Rev-D.pdf",
+"checked": "2026-12-04",
+"note": "Class points as printed in the club's point table; an article adds a bonus.",
+"classes": [
+{
+"k": "ClassA",
+"name": "Class A",
+"pts": 8,
+"eg": "livebearers not listed elsewhere, Oryzias, snails, danios, convicts/firemouths/blue acara/jewels, easy killies, white clouds, Australian rainbows"
+},
+{
+"k": "ClassB",
+"name": "Class B",
+"pts": 13,
+"eg": "barbs, Colisa/bettas/paradise fish, goldfish/koi/carp, halfbeaks, other mop-spawning killies, other rainbows, other cichlids (angelfish, Tilapia, severums)"
+},
+{
+"k": "ClassC",
+"name": "Class C",
+"pts": 15,
+"eg": "goodeids, larger gouramis, all Corydoras, characins not in D, most cichlids incl. Africans/dwarfs, soil-spawning killies, Belonesox, seahorses, sunfish"
+},
+{
+"k": "ClassD",
+"name": "Class D",
+"pts": 20,
+"eg": "chocolate gourami, neons/cardinals/hatchets/silver dollars/piranhas/pencilfish/rasboras, other catfish, Anableps, marine not in C, discus, Uaru, frontosa"
+}
+],
+"levels": [
+{
+"name": "Breeder",
+"pts": 50
+},
+{
+"name": "Senior Breeder",
+"pts": 150
+},
+{
+"name": "Master Breeder",
+"pts": 500
+},
+{
+"name": "Grand Master Breeder",
+"pts": 1500
+}
+],
+"every": null
+},
+{
+"id": "dsas",
+"name": "Diamond State Aquarium Society (Delaware) (DSAS)",
+"from": "hatch",
+"days": 30,
+"minFry": 6,
+"once": true,
+"witness": true,
+"form": "",
+"src": "https://docs.google.com/document/d/19hoeI-BfUwSCwKc8rx6SWmmWuPybk1ux/",
+"checked": "2026-12-04",
+"note": "From the club's rules document; check it's the current one with your chair.",
+"classes": [
+{
+"k": "GroupA",
+"name": "Group A",
+"pts": 5,
+"eg": "within each of 14 taxonomic classes, e.g. swordtails/platies, danios, Macropodus"
+},
+{
+"k": "GroupB",
+"name": "Group B",
+"pts": 10,
+"eg": "e.g. goodeids, Corydoras aeneus/paleatus, Ancistrus, small barbs, angelfish"
+},
+{
+"k": "GroupC",
+"name": "Group C",
+"pts": 15,
+"eg": "e.g. halfbeaks, other Callichthyids, Apistogramma, Tanganyikans, goldfish"
+},
+{
+"k": "GroupD",
+"name": "Group D",
+"pts": 20,
+"eg": "e.g. Belonesox, other catfish, hatchetfish, cardinals, Uaru, koi, marine fish"
+}
+],
+"levels": [
+{
+"name": "Rookie Breeder",
+"pts": 100
+},
+{
+"name": "Novice Breeder",
+"pts": 200
+},
+{
+"name": "Advanced Breeder",
+"pts": 500
+},
+{
+"name": "Expert Breeder",
+"pts": 750
+},
+{
+"name": "Master Breeder",
+"pts": 1000
+},
+{
+"name": "Grand Master Breeder",
+"pts": 2000
+}
+],
+"every": null
+},
+{
+"id": "gcas",
+"name": "Greater City Aquarium Society (Queens, NY) (GCAS)",
+"from": "spawn",
+"days": 60,
+"minFry": 6,
+"once": true,
+"witness": true,
+"form": "https://www.greatercityaquariumsociety.net/wp-content/uploads/GCAS-BAP-form-2026-1.doc.pdf",
+"src": "https://www.greatercityaquariumsociety.net/wp-content/uploads/GCAS-BAP-form-2026-1.doc.pdf",
+"checked": "2026-12-04",
+"note": "Points and levels aren't published online: type in what your chair gives you.",
+"classes": [],
+"levels": [],
+"every": null
+},
+{
+"id": "gsas",
+"name": "Greater Seattle Aquarium Society (GSAS)",
+"from": "free",
+"days": 30,
+"minFry": 10,
+"once": true,
+"witness": false,
+"form": "https://www.gsas.org/bapcenter.php",
+"src": "https://www.gsas.org/bap.html",
+"checked": "2026-12-04",
+"note": "Class F (food cultures) counts only toward the Culture Award.",
+"classes": [
+{
+"k": "ClassA",
+"name": "Class A",
+"pts": 5,
+"eg": "Livebearers, Tanichthyes (White Clouds), Brachydanios, Convict Cichlids, Tilapia (mouthbrooding)"
+},
+{
+"k": "ClassB",
+"name": "Class B",
+"pts": 10,
+"eg": "American Flag fish (Jordanella), Shrimp, Badis badis, Gouramis (large), Bettas, Paradise fish, Tilapia (non-mouthbrooding), Copeina sp., Angels, Mouthbrooding Cichlids, Pelvicachromis, A. cacatuoides,"
+},
+{
+"k": "ClassC",
+"name": "Class C",
+"pts": 15,
+"eg": "Small Gouramis, Barbs, Killifish, Corydoras, Crenicara, Oscars, Chocolate Cichlid, Chromides, Pencil fish, Microgeophagus, Apistogramma, Urau, Headstanders, Goldfish, Koi, Otocinclus, Nannochromis, Go"
+},
+{
+"k": "ClassD",
+"name": "Class D",
+"pts": 20,
+"eg": "Synodontis, Discus, Neon Tetras, Anableps, Hatchetfish, Cardinal Tetras, Silver Dollars, Pantodon, Marine Damsel fish, Glass fish, Archer fish, Ctenopoma, Chocolate Gouramis, Axolotl, Bumblebee Goby, "
+},
+{
+"k": "ClassE",
+"name": "Class E",
+"pts": 25,
+"eg": "Arowana, Eels, Knife fish, Loaches, Elephant Nose, Pirana Sharks, Seahorses"
+},
+{
+"k": "ClassF",
+"name": "Class F",
+"pts": 5,
+"eg": "Cultivable food organisms (snails, brine shrimp, worms); points apply to the Culture Award only"
+}
+],
+"levels": [
+{
+"name": "Novice",
+"pts": 25
+},
+{
+"name": "Intermediate",
+"pts": 50
+},
+{
+"name": "Advanced",
+"pts": 100
+},
+{
+"name": "Senior",
+"pts": 200
+},
+{
+"name": "Master Level 1",
+"pts": 400
+}
+],
+"every": {
+"pts": 100,
+"name": "Master Level {n}",
+"start": 2
+}
+},
+{
+"id": "mca",
+"name": "Michigan Cichlid Association (MCA)",
+"from": "free",
+"days": 60,
+"minFry": 6,
+"once": true,
+"witness": false,
+"form": "",
+"src": "https://michigancichlid.com/breeders-award-program/",
+"checked": "2026-12-04",
+"note": "Class A is 5 or 10 points depending on the fish: check the points list.",
+"classes": [
+{
+"k": "B",
+"name": "B",
+"pts": 15,
+"eg": "a little more challenge (aggression, size, diet, water quality)"
+},
+{
+"k": "C",
+"name": "C",
+"pts": 20,
+"eg": "more demanding; typically rare/uncommon"
+},
+{
+"k": "D",
+"name": "D",
+"pts": 25,
+"eg": "rarely or never spawned in captivity"
+}
+],
+"levels": [
+{
+"name": "Plaque",
+"pts": 100
+}
+],
+"every": {
+"pts": 100,
+"name": "Plate for {n}00 points",
+"start": 2
+}
+},
+{
+"id": "nwaas",
+"name": "Northwest Arkansas Aquarium Society (NWAAS)",
+"from": "hatch",
+"days": 45,
+"minFry": 6,
+"once": true,
+"witness": false,
+"form": "https://nwaas.com/forum/download/file.php?id=868",
+"src": "https://nwaas.com/forum/viewtopic.php?t=4173",
+"checked": "2026-12-04",
+"note": "Points come from the club's species list: type them in on each spawn.",
+"classes": [],
+"levels": [
+{
+"name": "Hobbyist Breeder",
+"pts": 25
+},
+{
+"name": "Junior Breeder",
+"pts": 75
+},
+{
+"name": "Senior Breeder",
+"pts": 150
+},
+{
+"name": "Advanced Breeder",
+"pts": 250
+},
+{
+"name": "Expert Breeder",
+"pts": 400
+},
+{
+"name": "Master Breeder",
+"pts": 800
+},
+{
+"name": "Grand Master Breeder",
+"pts": 1500
+},
+{
+"name": "Senior Grand Master Breeder",
+"pts": 3000
+}
+],
+"every": null
+},
+{
+"id": "pvas",
+"name": "Potomac Valley Aquarium Society (PVAS)",
+"from": "spawn",
+"days": 30,
+"minFry": 10,
+"once": true,
+"witness": true,
+"form": "",
+"src": "https://www.pvas.com/breeders-award-program",
+"checked": "2026-12-04",
+"note": "Livebearers count from birth, mouthbrooders from the release of free-swimming fry. Tell the BAP chair within 10 days of free-swimming.",
+"classes": [
+{
+"k": "Category1",
+"name": "Category 1",
+"pts": 10,
+"eg": "Most livebearers"
+},
+{
+"k": "Category2",
+"name": "Category 2",
+"pts": 15,
+"eg": "Anabantoids, rainbowfish/blue-eyes, ricefish, cichlids, cyprinids, pygmy sunfish, gobies, plant/mop-spawning killifish"
+},
+{
+"k": "Category3",
+"name": "Category 3",
+"pts": 20,
+"eg": "Catfish, characins, Etroplus, New World cichlids, Centrarchidae, N. American cyprinids, soil-spawning African killifish"
+},
+{
+"k": "Category4",
+"name": "Category 4",
+"pts": 25,
+"eg": "Soil-spawning South American killifish"
+},
+{
+"k": "Category5",
+"name": "Category 5",
+"pts": 30,
+"eg": "Anableps, Stiphodon, piranha/silver dollar, Rasbora, puffers, whiptail/bristlenose catfish, leaffish, halfbeaks, sticklebacks, neon/cardinal tetra, etc."
+},
+{
+"k": "Category6",
+"name": "Category 6",
+"pts": 50,
+"eg": "CARES Priority List species, hatchetfish, loaches, Loricariidae, glass catfish, Scatophagus, headstanders, saltwater-only fish"
+}
+],
+"levels": [
+{
+"name": "Breeder",
+"pts": 50
+},
+{
+"name": "Intermediate Breeder",
+"pts": 150
+},
+{
+"name": "Advanced Breeder",
+"pts": 300
+},
+{
+"name": "Master Breeder",
+"pts": 500
+}
+],
+"every": null
+},
+{
+"id": "ras",
+"name": "Raleigh Aquarium Society (RAS)",
+"from": "free",
+"days": 60,
+"minFry": 6,
+"once": true,
+"witness": false,
+"form": "https://forms.gle/GyPupF5V29xih7Az8",
+"src": "https://www.raleighaquariumsociety.org/s/BAP-rules-21-July-2023.pdf",
+"checked": "2026-12-04",
+"note": "Points come from the club's species list: type them in on each spawn.",
+"classes": [],
+"levels": [
+{
+"name": "Breeder",
+"pts": 50
+},
+{
+"name": "Intermediate Breeder",
+"pts": 150
+},
+{
+"name": "Advanced Breeder",
+"pts": 300
+},
+{
+"name": "Expert Breeder",
+"pts": 500
+},
+{
+"name": "Master Breeder",
+"pts": 750
+},
+{
+"name": "Distinguished Master Breeder",
+"pts": 1000
+},
+{
+"name": "Grand Master Breeder",
+"pts": 1500
+}
+],
+"every": null
+},
+{
+"id": "sras",
+"name": "Snake River Aquarium Society (Idaho) (SRAS)",
+"from": "hatch",
+"days": 60,
+"minFry": 6,
+"once": true,
+"witness": false,
+"form": "",
+"src": "https://docs.google.com/document/d/110Acvx0BS9gRAG2BQVz-YCQTuS_L3dQ293qw7dT7vYI/",
+"checked": "2026-12-04",
+"note": "Levels go by species and family counts, not points.",
+"classes": [
+{
+"k": "A",
+"name": "A",
+"pts": 5,
+"eg": "guppy, platy"
+},
+{
+"k": "B",
+"name": "B",
+"pts": 10,
+"eg": "barbs, zebras, African mbuna"
+},
+{
+"k": "C",
+"name": "C",
+"pts": 15,
+"eg": "moderate problems (aggression, water, diet, sexing, fry care)"
+},
+{
+"k": "D",
+"name": "D",
+"pts": 20,
+"eg": "very difficult, e.g. neons"
+},
+{
+"k": "E",
+"name": "E",
+"pts": 25,
+"eg": "rarely/never bred or fresh-brackish life cycle, e.g. black ghost, Amano shrimp"
+}
+],
+"levels": [],
+"every": null
+},
+{
+"id": "tfcb",
+"name": "Tropical Fish Club of Burlington (Vermont) (TFCB)",
+"from": "hatch",
+"days": 0,
+"minFry": 5,
+"once": true,
+"witness": false,
+"form": "",
+"src": "https://tfcb.org/bap/",
+"checked": "2026-12-04",
+"note": "No waiting period: fry go to a club auction.",
+"classes": [
+{
+"k": "ClassA",
+"name": "Class A",
+"pts": 5,
+"eg": "Poecilia livebearers, white clouds, Brachydanios, convict cichlids, mouthbrooding Tilapia"
+},
+{
+"k": "ClassB",
+"name": "Class B",
+"pts": 10,
+"eg": "American flagfish, Neocaridina shrimp, non-Poecilia livebearers, Badis badis, large gouramis, Betta splendens, paradise fish, angels, mouthbrooding cichlids, Pelvicachromis, Geophagus, Julidochromis, "
+},
+{
+"k": "ClassC",
+"name": "Class C",
+"pts": 15,
+"eg": "Small gouramis, wild bettas, other shrimp, barbs/rasboras, killifish, Corydoras, Apistogramma, goldfish, koi, Otocinclus, S. American cichlids, tetras, Elassoma, rainbowfish, Pseudomugil, aquarium-str"
+},
+{
+"k": "ClassD",
+"name": "Class D",
+"pts": 20,
+"eg": "Other Synodontis, discus, cardinal/neon tetras, Anableps, hatchetfish, silver dollars, Pantodon, marine damsels, glassfish, Ctenopoma, chocolate gouramis, bumblebee goby, sucker-mouth cats, pike cichl"
+},
+{
+"k": "ClassE",
+"name": "Class E",
+"pts": 25,
+"eg": "Monos, Scatophagus, Leporinus, archerfish, arowana, eels, knifefish, loaches, elephant nose, piranha, sharks, seahorses"
+},
+{
+"k": "Plants",
+"name": "Plants",
+"pts": 5,
+"eg": "HAP only"
+},
+{
+"k": "Culture",
+"name": "Culture",
+"pts": 5,
+"eg": "Food cultures (snails, brine shrimp, worms); Culture Award only"
+}
+],
+"levels": [
+{
+"name": "Breeder",
+"pts": 10
+},
+{
+"name": "Intermediate Breeder",
+"pts": 50
+},
+{
+"name": "Advanced Breeder",
+"pts": 100
+},
+{
+"name": "Master Breeder",
+"pts": 200
+}
+],
+"every": null
+},
+{
+"id": "custom",
+"name": "My club isn't listed",
+"from": "hatch",
+"days": 60,
+"minFry": 6,
+"once": true,
+"witness": true,
+"form": "",
+"src": "",
+"checked": "",
+"note": "Most clubs we read count 60 days and ask for 6 fry; type in your club's own numbers.",
+"classes": [
+{
+"k": "A",
+"name": "Class A",
+"pts": 5,
+"eg": ""
+},
+{
+"k": "B",
+"name": "Class B",
+"pts": 10,
+"eg": ""
+},
+{
+"k": "C",
+"name": "Class C",
+"pts": 15,
+"eg": ""
+},
+{
+"k": "D",
+"name": "Class D",
+"pts": 20,
+"eg": ""
+}
+],
+"levels": [],
+"every": null
+}
+];
+
+</script>
+<script>
+(function(){
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+var SITE = 'https://samsbench.com/bap-log/';
+var APP_KEY = 'bap-log';
+var VERIFY_URL = 'https://app-bizz-api.whop.site/api/verify';
+var CHECKOUT_HOME = 'https://whop.com/checkout/ch_1oiW7Erb7lm5gfc/';   // one-time; returns to SITE?bought=1#proSec
+var CHECKOUT_PLAN = 'https://whop.com/checkout/plan_unEMAuuAREhRE';   // same price; used with ?a=<affiliate>
+var PRICE = '$9';
+/* gift codes are checked by app-bizz-api (11-25 attack fix #6); build.py writes their fingerprints to gift_hashes.json for the server */
+var GIFT_OK = {};
+function giftAsk(h){ return fetch(VERIFY_URL, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(j){ if(!j || !j.ok) throw new Error('bad reply'); GIFT_OK[h] = !!j.valid; return GIFT_OK[h]; }); }
+var GIFT_LEGACY = [];   // build.py leaves this empty
+var KEY = 'bap.v1', PROKEY = 'bap.pro', FREE_N = 4, MAX_N = 2000;
+
+/* ---------- measurement (GoatCounter; rate-raise / bond-hours pattern) ----------
+   Letters: each recipient has a code (blc-/bla-/blo- + 4; bulk blb + 4 digits) and passes on code + "-s". The landing event keeps the
+   full code; funnel copies use the group (.blc/.bla/.blo/.blb; .blshare / .blbshare for people who came in on a pass-on link).
+   A browser that opened its own code and then its own -s link is the recipient checking it: no via-...-s. */
+var OWN_RE = /^(bl[cao](?=-)|blb(?=\d))(?:-[a-z0-9]{4}|\d{4})(-s)?$/, VIA_EV = '', UNSHARE = '';
+function viaGroup(v){ var m = OWN_RE.exec(v); return m ? (m[2] ? (m[1] === 'blb' ? 'blbshare' : 'blshare') : m[1]) : v; }
+function seenVias(){ try{ var a = JSON.parse(localStorage.getItem('bap.vias') || '[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
+var SRC = (function(){
+  var q, v = '';
+  try{ q = new URLSearchParams(location.search); v = (q.get('via') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20); }catch(e){}
+  VIA_EV = v;
+  try{
+    var m = OWN_RE.exec(v), seen = seenVias();
+    var shared = []; try{ shared = JSON.parse(localStorage.getItem('bap.shared') || '[]'); if(!Array.isArray(shared)) shared = []; }catch(e){ shared = []; }
+    if(m && !m[2] && seen.indexOf(v) < 0){
+      seen.push(v); localStorage.setItem('bap.vias', JSON.stringify(seen.slice(-20)));
+      if(shared.indexOf(v) >= 0) UNSHARE = v;   // this browser fired via-<v>-s earlier, so it was the recipient: ledger subtracts unshare-<v>
+    }
+    if(m && m[2] && seen.indexOf(v.slice(0, -2)) < 0 && shared.indexOf(v.slice(0, -2)) < 0){ shared.push(v.slice(0, -2)); localStorage.setItem('bap.shared', JSON.stringify(shared.slice(-20))); }
+    if(m && m[2] && seen.indexOf(v.slice(0, -2)) >= 0){ VIA_EV = ''; v = v.slice(0, -2); }   // own pass-on link: still their own visit
+  }catch(e){}
+  try{
+    if(!v && q && q.get('a')) v = 'aff';
+    if(v){ sessionStorage.setItem('bap.src', v); return viaGroup(v); }
+    return viaGroup(sessionStorage.getItem('bap.src') || '');
+  }catch(e){ return viaGroup(v); }
+})();
+function shareLink(){
+  var seen = seenVias(), own = seen.length ? String(seen[seen.length - 1]) : '';
+  return SITE + '?via=' + (/^(bl[cao]-[a-z0-9]{4}|blb\d{4})$/.test(own) ? own + '-s' : 'share');
+}
+var FUNNEL_EV = {'tool-start':1, 'spawn-added':1, 'club-set':1, 'calendar':1, 'counted':1, 'report-open':1, 'report-out':1, 'marked-sent':1,
+                 'pro-view':1, 'pro-limit':1, 'buy-click':1, 'pro-unlocked':1, 'pro-gift':1, 'share-copy':1};
+var ALL_EV = ['tool-start','spawn-added','club-set','calendar','counted','report-open','report-out','marked-sent','pro-view','pro-limit','buy-click',
+              'pro-unlocked','pro-gift','share-copy','copy-all','copy-field','print-report','form-link','approved','rules-edit','details-set',
+              'example-clear','pro-notfound','backup','restore','lost'];
+var ONCE = {}, QUEUE = [], SENDING = false, GC_READY = 0, HUSH = false;
+var SELFTEST = SRC.indexOf('selftest') === 0;   // self-tests send only "<event>.selftest*" so they never touch the real counts
+function track(name){
+  try{
+    if(SELFTEST){ if(name.indexOf('via-') !== 0) name = name + '.' + SRC; QUEUE.push(name); drain(); return; }
+    if(SRC && FUNNEL_EV[name]) QUEUE.push(name + '.' + SRC);
+    QUEUE.push(name); drain();
+  }catch(e){}
+}
+/* one hit every 700 ms; the first waits 1.5 s after count.js loads (GoatCounter drops more than ~4/s per visitor, bizz-handbell 11-24) */
+function drain(){
+  if(SENDING || !QUEUE.length) return;
+  if(!(window.goatcounter && window.goatcounter.count)){ SENDING = true; setTimeout(function(){ SENDING = false; drain(); }, 400); return; }
+  if(!GC_READY){ GC_READY = Date.now(); }
+  if(Date.now() - GC_READY < 1500){ SENDING = true; setTimeout(function(){ SENDING = false; drain(); }, 1500 - (Date.now() - GC_READY)); return; }
+  var n = QUEUE.shift(); SENDING = true;
+  try{ window.goatcounter.count({path: n, title: n, event: true}); }catch(e){}
+  setTimeout(function(){ SENDING = false; drain(); }, 700);
+}
+function trackOnce(name){ if(HUSH || ONCE[name]) return; ONCE[name] = 1; track(name); }
+
+/* ---------- state ---------- */
+function lsGet(k, d){ try{ var t = localStorage.getItem(k); return t ? JSON.parse(t) : d; }catch(e){ return d; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+var seq = 1;
+function uid(){ return 's' + Date.now().toString(36) + (seq++).toString(36); }
+function isoToday(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+var TODAY = isoToday();
+function fmtDate(iso, withYear){ if(!BAP.isISO(iso)) return ''; return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', withYear ? {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'} : {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'}); }
+
+var CLUB_BY = {}; CLUBS.forEach(function(c){ CLUB_BY[c.id] = c; });
+var TEXT_KEYS = ['sci','common','variant','cls','pts','bonus','spawned','hatched','free','days','minFry','fry','eggs','method','tank','temp','ph','hard','water','setup','parentFood','fryFood','source','witness','notes','sentOn','okOn'];
+function blankSpawn(){ var s = {id: uid(), state: 'open', ex: false}; TEXT_KEYS.forEach(function(k){ s[k] = ''; }); s.spawned = TODAY; return s; }
+function example(){
+  var a = blankSpawn(), b = blankSpawn();
+  a.sci = 'Corydoras aeneus'; a.common = 'Bronze cory'; a.spawned = BAP.addDays(TODAY, -66); a.hatched = BAP.addDays(TODAY, -62); a.free = BAP.addDays(TODAY, -59); a.method = 'Egg layer (eggs stuck to glass)'; a.tank = '20 gal long'; a.temp = '75°F'; a.fryFood = 'Microworms, then baby brine shrimp'; a.fry = '14'; a.witness = 'Pat Lee'; a.ex = true;
+  b.sci = 'Poecilia wingei'; b.common = 'Endler\'s livebearer'; b.spawned = BAP.addDays(TODAY, -12); b.hatched = BAP.addDays(TODAY, -12); b.free = BAP.addDays(TODAY, -12); b.method = 'Livebearer'; b.tank = '10 gal'; b.ex = true;
+  return {v: 1, club: '', rules: {}, me: {name:'', num:'', email:'', phone:'', club:''}, spawns: [a, b], open: ''};
+}
+var S = load();
+function load(){
+  var st = lsGet(KEY, null);
+  if(!st || st.v !== 1 || !Array.isArray(st.spawns)) return example();
+  st.spawns = st.spawns.filter(function(s){ return s && typeof s.id === 'string' && /^[A-Za-z0-9]{1,24}$/.test(s.id); }).slice(0, MAX_N);
+  st.spawns.forEach(function(s){ TEXT_KEYS.forEach(function(k){ s[k] = String(s[k] == null ? '' : s[k]).slice(0, 2000); }); if(['open','submitted','approved','lost'].indexOf(s.state) < 0) s.state = 'open'; s.ex = !!s.ex; });
+  if(typeof st.club !== 'string' || (st.club && !CLUB_BY[st.club])) st.club = '';
+  if(!st.rules || typeof st.rules !== 'object') st.rules = {};
+  if(!st.me || typeof st.me !== 'object') st.me = {};
+  ['name','num','email','phone','club'].forEach(function(k){ st.me[k] = String(st.me[k] == null ? '' : st.me[k]).slice(0, 200); });
+  return st;
+}
+var UNSAVED = false;
+function save(){ UNSAVED = !lsSet(KEY, S); }
+var PRO = lsGet(PROKEY, null);
+function isPro(){ return !!(PRO && (PRO.email || PRO.gift)); }
+function hasExample(){ return S.spawns.some(function(s){ return s.ex; }); }
+function realCount(){ return S.spawns.filter(function(s){ return !s.ex; }).length; }
+
+/* the club in use: the published preset, with this member's own changes on top */
+function club(){
+  var base = CLUB_BY[S.club] || CLUB_BY['custom'], r = S.rules[base.id] || {}, c = JSON.parse(JSON.stringify(base));
+  if(r.from === 'spawn' || r.from === 'hatch' || r.from === 'free') c.from = r.from;
+  if(r.days !== undefined && isFinite(BAP.num(r.days)) && BAP.num(r.days) >= 0) c.days = Math.floor(BAP.num(r.days));
+  if(r.minFry !== undefined && isFinite(BAP.num(r.minFry)) && BAP.num(r.minFry) >= 0) c.minFry = Math.floor(BAP.num(r.minFry));
+  if(Array.isArray(r.classes)) c.classes = r.classes;
+  if(Array.isArray(r.levels)){ c.levels = r.levels; c.every = null; }
+  if(typeof r.form === 'string') c.form = r.form;
+  c.changed = Object.keys(r).length > 0;
+  return c;
+}
+
+/* ---------- render ---------- */
+var FROM_TXT = {spawn:'the spawn', hatch:'the fry hatch or are born', free:'the fry swim free'};
+var LABEL = {due:'Count day', ready:'Ready to report', short:'Too few fry', growing:'Growing', waiting:'Needs a date', submitted:'Sent to club', approved:'Points given', lost:'Lost'};
+function ruleText(c){
+  var t = (c.days ? 'Count <b>' + c.days + ' days</b> after ' + FROM_TXT[c.from] : 'No waiting period') + (c.minFry ? ', at least <b>' + c.minFry + ' fry</b>' : '') + '.';
+  var L = c.levels.slice().sort(function(a, b){ return a.pts - b.pts; });
+  if(L.length) t += ' First level: ' + esc(L[0].name) + ' at ' + L[0].pts + ' points.';
+  if(c.changed) t += ' <b>(changed by you)</b>';
+  if(c.note) t += '<br>' + esc(c.note);
+  return t;
+}
+function renderClub(){
+  var sel = $('club');
+  if(!sel.options.length){
+    sel.innerHTML = '<option value="">Pick your club…</option>' + CLUBS.map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
+  }
+  sel.value = S.club;
+  var c = club();
+  $('ruleLine').innerHTML = S.club ? ruleText(c) : 'Not on the list? Pick "My club isn\'t listed" and type its numbers in.';
+  if(!S.club) $('ruleLine').innerHTML += '<br>Until you pick, counts use ' + c.days + ' days from ' + FROM_TXT[c.from] + '.';
+  $('meClubF').hidden = c.id !== 'custom';
+}
+function renderMeter(){
+  var c = club(), t = BAP.totals(S.spawns.filter(function(s){ return !s.ex || !realCount(); }), c, TODAY), n = t.now, all = t.approved + t.pending + t.ready;
+  var nextPts = n.next ? n.next.pts : Math.max(all, 1), w = function(x){ return Math.max(0, Math.min(100, x / Math.max(nextPts, all, 1) * 100)) + '%'; };
+  var h = '<div class="row" style="justify-content:space-between;align-items:flex-end"><div><span class="big">' + t.approved + '</span> points given'
+    + (n.level ? ' · <span class="lvl">' + esc(n.level.name) + '</span>' : '') + '</div>'
+    + '<div>' + (n.next ? '<b>' + n.gap + '</b> to ' + esc(n.next.name) + ' (' + n.next.pts + ')' : c.levels.length ? 'Top level on this ladder' : (S.club ? 'Add your club\'s levels to see the next one' : 'Pick your club to see its levels')) + '</div></div>'
+    + '<div class="bar" role="img" aria-label="' + t.approved + ' points given, ' + t.pending + ' waiting on the club, ' + t.ready + ' ready to report"><i class="a" style="width:' + w(t.approved) + '"></i><i class="p" style="width:' + w(t.pending) + '"></i><i class="r" style="width:' + w(t.ready) + '"></i></div>'
+    + '<div class="legend"><span style="--c:var(--ok)">Given: ' + t.approved + '</span><span style="--c:#6b8fc9">Waiting on the club: ' + t.pending + '</span><span style="--c:var(--fry)">Ready to report: ' + t.ready + '</span>'
+    + (t.ifAll.next && (t.pending + t.ready) ? '<span style="--c:transparent">If all go through: ' + all + (t.ifAll.level ? ', ' + esc(t.ifAll.level.name) : '') + '</span>' : '')
+    + (t.unknown ? '<span style="--c:var(--due)">' + t.unknown + ' without points (pick a class)</span>' : '') + '</div>';
+  if(hasExample() && !realCount()) h += '<p style="margin-top:6px">The two tags below are examples. Log your own spawn and they go away.</p>';
+  $('meter').innerHTML = h;
+}
+function dots(sp, c){
+  var cd = BAP.countDate(sp, c), z = BAP.dayZero(sp, c), r = BAP.ruleFor(sp, c);
+  if(!cd) return '';
+  var total = r.days, done = Math.max(0, Math.min(total, BAP.diffDays(z, TODAY))), cols = total > 60 ? Math.ceil(total / 3) : 30, h = '';
+  var step = total > 90 ? Math.ceil(total / 90) : 1, n = Math.ceil(total / step), on = Math.floor(done / step);
+  for(var i = 0; i < n; i++) h += '<i class="' + (i < on ? 'on' : '') + (i === n - 1 ? ' end' : '') + '"></i>';
+  return '<div class="days" aria-hidden="true" style="grid-template-columns:repeat(' + Math.min(cols, 30) + ',1fr)">' + h + '</div>';
+}
+function tagHTML(sp, c, t, full){
+  var st = BAP.status(sp, c, TODAY), left = BAP.daysLeft(sp, c, TODAY), cd = BAP.countDate(sp, c), r = BAP.ruleFor(sp, c), p = BAP.points(sp, c);
+  var title = sp.common || sp.sci || 'New spawn', sub = sp.common && sp.sci ? sp.sci : '';
+  var line = '';
+  if(st === 'waiting') line = 'Add ' + ({free:'the day the fry swam free', hatch:'the day the fry hatched or were born', spawn:'the spawn date'})[r.from] + ' to get the count day.';
+  else if(st === 'growing') line = 'Day ' + (r.days - left) + ' of ' + r.days + ' · count on <b>' + fmtDate(cd) + '</b> (' + left + (left === 1 ? ' day' : ' days') + ')';
+  else if(st === 'due') line = '<b>Count day' + (left < 0 ? ' was ' + fmtDate(cd) : ' is today') + '.</b> Count the fry' + (r.minFry ? ' (at least ' + r.minFry + ')' : '') + ' and type the number in.';
+  else if(st === 'ready') line = sp.fry + ' fry counted. Build the report and send it.';
+  else if(st === 'short') line = sp.fry + ' fry counted; the club asks for ' + r.minFry + '. Ask your chair, or log a new spawn.';
+  else if(st === 'submitted') line = 'Sent' + (sp.sentOn ? ' ' + fmtDate(sp.sentOn, true) : '') + '. Mark it when the points show up.';
+  else if(st === 'approved') line = 'Points given' + (sp.okOn ? ' ' + fmtDate(sp.okOn, true) : '') + '.';
+  else line = 'Marked lost.';
+  var h = '<div class="th">' + (isFinite(p) ? '<span class="pts">' + p + ' pts</span>' : '')
+    + '<span class="chip st-' + st + '">' + LABEL[st] + '</span>' + (sp.ex ? ' <span class="chip st-growing">Example</span>' : '')
+    + '<h3 style="margin-top:6px">' + esc(title) + '</h3>' + (sub ? '<div class="sci">' + esc(sub) + (sp.variant ? ' · ' + esc(sp.variant) : '') + '</div>' : (sp.variant ? '<div>' + esc(sp.variant) + '</div>' : ''))
+    + (t.dupes[sp.id] ? '<p class="dupe">Same species as another tag: your club gives points once per species.</p>' : '')
+    + dots(sp, c) + '<p class="daysTxt">' + line + '</p><div class="acts">';
+  if(st === 'due' || st === 'short') h += '<button class="btn small" data-act="count">Enter fry count</button>';
+  if(st === 'ready' || st === 'submitted' || st === 'approved') h += '<button class="btn small' + (st === 'ready' ? '' : ' plain') + '" data-act="report">' + (st === 'ready' ? 'Build the report' : 'See the report') + '</button>';
+  if(cd && (st === 'growing' || st === 'waiting' || st === 'due')) h += '<button class="btn small plain" data-act="ics">Add count day to calendar</button>';
+  h += '<button class="btn small plain" data-act="edit" aria-expanded="' + (S.open === sp.id) + '">' + (S.open === sp.id ? 'Close' : 'Edit') + '</button></div></div>';
+  if(!full) return h;
+  return '<article class="tagc' + (sp.ex ? ' ex' : '') + '" data-id="' + sp.id + '">' + h + (S.open === sp.id ? editorHTML(sp, c) : '') + '</article>';
+}
+function f(sp, k, label, opt){
+  opt = opt || {};
+  var id = 'e_' + k + '_' + sp.id, type = opt.type || 'text', v = esc(sp[k]);
+  var input = opt.select ? '<select id="' + id + '" data-k="' + k + '">' + opt.select + '</select>'
+    : opt.area ? '<textarea id="' + id + '" data-k="' + k + '">' + v + '</textarea>'
+    : '<input id="' + id + '" data-k="' + k + '" type="' + type + '" value="' + v + '"' + (opt.list ? ' list="' + opt.list + '"' : '') + (opt.num ? ' inputmode="numeric"' : '') + (opt.ph ? ' placeholder="' + esc(opt.ph) + '"' : '') + '>';
+  return '<div class="f' + (opt.w ? ' w' : '') + '"><label for="' + id + '">' + label + '</label>' + input + (opt.hint ? '<span class="hint">' + opt.hint + '</span>' : '') + '</div>';
+}
+function editorHTML(sp, c){
+  var cls = '<option value="">Pick a class…</option>' + c.classes.map(function(x){ return '<option value="' + esc(x.k) + '"' + (sp.cls === x.k ? ' selected' : '') + '>' + esc(x.name) + ' · ' + x.pts + ' pts</option>'; }).join('');
+  var states = [['open','Still raising / counting'],['submitted','Sent to the club'],['approved','Points given'],['lost','Lost']].map(function(x){ return '<option value="' + x[0] + '"' + (sp.state === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('');
+  var r = BAP.ruleFor(sp, c);
+  var h = '<div class="ed">'
+    + f(sp, 'common', 'Common name', {ph:'Bronze cory'}) + f(sp, 'sci', 'Scientific name', {ph:'Corydoras aeneus'})
+    + f(sp, 'spawned', 'Spawn date', {type:'date', hint: c.from === 'spawn' ? 'Your club counts from this day.' : ''}) + f(sp, 'hatched', 'Fry hatched / born', {type:'date', hint: c.from === 'hatch' ? 'Your club counts from this day.' : ''})
+    + f(sp, 'free', 'Fry free-swimming', {type:'date', hint: c.from === 'free' ? 'Your club counts from this day.' : ''})
+    + (c.classes.length ? f(sp, 'cls', 'Class', {select: cls, hint: 'Your club\'s list says which class a fish is in.'}) : f(sp, 'pts', 'Points', {num:true, hint: 'Your club gives points from its species list.'}))
+    + f(sp, 'fry', 'Fry alive at count', {num:true, hint: r.minFry ? 'Club minimum: ' + r.minFry : ''})
+    + f(sp, 'witness', 'Witness', {ph:'Name of the member who saw them'}) + f(sp, 'state', 'Where it stands', {select: states})
+    + '<details class="more"' + (sp.method || sp.tank ? ' open' : '') + '><summary>Tank and spawning details for the form</summary><div class="in">'
+    + f(sp, 'variant', 'Color form / variety') + f(sp, 'method', 'Spawning method', {list:'methods'})
+    + f(sp, 'eggs', 'Eggs / fry at first (approx.)', {num:true}) + f(sp, 'tank', 'Tank size', {ph:'20 gal long'})
+    + f(sp, 'temp', 'Temperature', {ph:'76°F'}) + f(sp, 'ph', 'pH') + f(sp, 'hard', 'Hardness (GH/KH or TDS)') + f(sp, 'water', 'Water changes', {ph:'30% weekly'})
+    + f(sp, 'setup', 'Tank setup / spawning site', {w:true}) + f(sp, 'parentFood', 'Food for parents') + f(sp, 'fryFood', 'First food for fry')
+    + f(sp, 'source', 'Where the parents came from') + f(sp, 'sentOn', 'Date sent to club', {type:'date'}) + f(sp, 'okOn', 'Date points given', {type:'date'})
+    + (c.classes.length ? f(sp, 'pts', 'Points (if your chair set a different number)', {num:true}) : '') + f(sp, 'bonus', 'Bonus points (first in club, article, CARES…)', {num:true}) + f(sp, 'days', 'Days for this species (if different)', {num:true, hint:'Club rule: ' + c.days})
+    + f(sp, 'minFry', 'Fry needed for this species (if different)', {num:true}) + f(sp, 'notes', 'Notes', {area:true, w:true})
+    + '</div></details><div class="row" style="grid-column:1/-1"><button class="btn plain small" data-act="del">Delete this tag</button></div></div>';
+  return h;
+}
+function renderRack(){
+  var c = club(), t = BAP.totals(S.spawns, c, TODAY), order = {due:0, short:1, ready:2, waiting:3, growing:4, submitted:5, approved:6, lost:7};
+  var list = S.spawns.slice().sort(function(a, b){
+    var sa = BAP.status(a, c, TODAY), sb = BAP.status(b, c, TODAY);
+    if(order[sa] !== order[sb]) return order[sa] - order[sb];
+    var da = BAP.daysLeft(a, c, TODAY), db = BAP.daysLeft(b, c, TODAY);
+    return (da == null ? 1e9 : da) - (db == null ? 1e9 : db);
+  });
+  $('rack').innerHTML = list.length ? list.map(function(sp){ return tagHTML(sp, c, t, true); }).join('')
+    : '<div class="empty"><p><b>No spawns yet.</b> When a pair spawns, log it here and you\'ll get the count day.</p></div>';
+  renderToday();
+}
+/* while someone types in a tag's editor, redraw only its head (status, dots, buttons): redrawing the editor would swap out the field they just tapped */
+function renderHead(card, sp){
+  var c = club(), t = BAP.totals(S.spawns, c, TODAY), th = card.querySelector('.th');
+  if(th) th.outerHTML = tagHTML(sp, c, t, false);
+  renderMeter(); renderToday();
+}
+function renderToday(){
+  var c = club(), due = 0, week = 0, ready = 0;
+  S.spawns.forEach(function(sp){ if(sp.ex) return; var st = BAP.status(sp, c, TODAY), l = BAP.daysLeft(sp, c, TODAY); if(st === 'due') due++; else if(st === 'ready') ready++; else if(st === 'growing' && l <= 7) week++; });
+  var parts = []; if(due) parts.push(due + ' to count now'); if(week) parts.push(week + ' count day' + (week > 1 ? 's' : '') + ' this week'); if(ready) parts.push(ready + ' ready to report');
+  $('todayLine').textContent = fmtDate(TODAY) + (parts.length ? ' · ' + parts.join(' · ') : '');
+}
+function renderMe(){ ['name','num','email','phone','club'].forEach(function(k){ var el = $('me' + k.charAt(0).toUpperCase() + k.slice(1)); if(el && document.activeElement !== el) el.value = S.me[k] || ''; }); }
+function renderRules(){
+  var c = club();
+  $('rulesSrc').innerHTML = c.src ? 'From the club\'s own page: <a href="' + esc(c.src) + '" target="_blank" rel="noopener">' + esc(c.src.replace(/^https?:\/\//, '').slice(0, 60)) + '</a>' + (c.checked ? ' (read ' + esc(c.checked) + ')' : '') + '.' + (c.note ? ' ' + esc(c.note) : '') : 'Type your club\'s numbers in from its BAP rules.';
+  ['rFrom','rDays','rMin','rForm'].forEach(function(id){ var el = $(id); if(document.activeElement === el) return; el.value = id === 'rFrom' ? c.from : id === 'rDays' ? c.days : id === 'rMin' ? c.minFry : (c.form || ''); });
+  if(!$('rulesSec').contains(document.activeElement)){
+    $('rClasses').innerHTML = c.classes.map(function(x, i){ return '<tr><td><input data-cl="' + i + '" data-f="name" value="' + esc(x.name) + '" aria-label="Class name"></td><td><input data-cl="' + i + '" data-f="pts" value="' + x.pts + '" inputmode="numeric" aria-label="Points"></td><td><input data-cl="' + i + '" data-f="eg" value="' + esc(x.eg || '') + '" aria-label="Fish in this class"></td></tr>'; }).join('');
+    $('rLevels').innerHTML = c.levels.map(function(x, i){ return '<tr><td><input data-lv="' + i + '" data-f="name" value="' + esc(x.name) + '" aria-label="Level name"></td><td><input data-lv="' + i + '" data-f="pts" value="' + x.pts + '" inputmode="numeric" aria-label="Points"></td></tr>'; }).join('');
+  }
+}
+function renderAll(){ renderClub(); renderMeter(); renderRack(); renderMe(); renderRules(); renderPro(); if(REP) renderReport(); }
+
+/* ---------- report ---------- */
+var REP = '';
+function repSpawn(){ for(var i = 0; i < S.spawns.length; i++) if(S.spawns[i].id === REP) return S.spawns[i]; return null; }
+function renderReport(){
+  var sp = repSpawn(); if(!sp){ $('report').hidden = true; REP = ''; return; }
+  var c = club(), rows = BAP.reportRows(sp, c, S.me, TODAY), miss = [];
+  if(!S.me.name) miss.push('your name (under "Your details")');
+  if(!sp.sci) miss.push('the scientific name');
+  if(!sp.fry) miss.push('the fry count');
+  if(!sp.witness && c.witness) miss.push('a witness (your club asks for one)');
+  $('repMiss').innerHTML = miss.length ? '<p class="miss">Most clubs will also want ' + miss.map(esc).join(', ') + '.</p>' : '';
+  $('repTable').innerHTML = rows.map(function(r, i){ return '<tr><td class="k">' + esc(r[0]) + '</td><td class="v">' + esc(r[1]).replace(/\n/g, '<br>') + '</td><td class="c"><button class="btn plain small" data-copy="' + i + '" aria-label="Copy ' + esc(r[0]) + '">Copy</button></td></tr>'; }).join('');
+  var link = c.form || ''; $('formLink').hidden = !/^https:\/\//.test(link); if(link) $('formLink').href = link;
+  $('btnMarkSent').hidden = sp.state !== 'open';
+}
+function openReport(id){
+  REP = id; $('report').hidden = false; renderReport();
+  var sp = repSpawn(); if(sp && !sp.ex) track('report-open');
+  $('report').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function copyText(t){
+  if(navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+  return new Promise(function(ok, no){ var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy') ? ok() : no(); }catch(e){ no(e); } ta.remove(); });
+}
+function reportOut(kind){ var sp = repSpawn(); if(!sp || sp.ex) return; track(kind); trackOnce('report-out'); }
+function printReport(){
+  var sp = repSpawn(); if(!sp) return;
+  if(!isPro() && !sp.ex){ proGate('The printed report'); return; }
+  var c = club(), rows = BAP.reportRows(sp, c, S.me, TODAY);
+  $('printArea').innerHTML = '<h2 style="font:bold 18pt Georgia,serif;margin:0 0 4px">Breeder Award Program report</h2><p style="margin:0 0 10px">' + esc(c.id === 'custom' ? (S.me.club || '') : c.name) + '</p><table>'
+    + rows.map(function(r){ return '<tr><td class="k">' + esc(r[0]) + '</td><td>' + esc(r[1]).replace(/\n/g, '<br>') + '</td></tr>'; }).join('') + '</table>'
+    + '<div class="sig"><div>Member signature and date</div><div>Witness signature and date</div></div>';
+  reportOut('print-report'); setTimeout(function(){ window.print(); }, 50);
+}
+
+/* ---------- toast ---------- */
+var toastT = 0;
+function say(t){ var el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function(){ el.classList.remove('on'); }, 2600); }
+
+/* ---------- Pro ---------- */
+function buyUrl(){
+  var a = ''; try{ a = (new URLSearchParams(location.search).get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+    if(a) lsSet('bap.aff', {a: a, t: Date.now()}); else { var s = lsGet('bap.aff', null); if(s && s.a && Date.now() - s.t < 60 * 864e5) a = String(s.a).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); } }catch(e){}
+  return a ? CHECKOUT_PLAN + '?a=' + encodeURIComponent(a) : CHECKOUT_HOME;
+}
+function renderPro(){
+  $('buyLink').href = buyUrl(); $('buyLink').textContent = 'Get Pro for ' + PRICE;
+  $('proPrice').textContent = PRICE; $('freeN').textContent = FREE_N;
+  if(isPro()){
+    $('proBuy').hidden = true;
+    $('proState').innerHTML = '<p class="ok">Pro is on for this browser' + (PRO.email ? ' (' + esc(PRO.email) + ')' : '') + '. Thank you.</p><p>On another device, enter the same email or code there.</p>';
+  } else {
+    $('proBuy').hidden = false;
+    $('proState').innerHTML = /[?&]bought=1/.test(location.search) ? '<p class="ok">Thanks for buying! Enter the email you paid with to unlock.</p>' : '';
+  }
+}
+function proGate(why){ track('pro-limit'); say(why + ' is part of Pro (' + PRICE + ' once).'); $('proSec').scrollIntoView({behavior:'smooth'}); }
+function sha256hex(s){
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function(buf){
+    return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ('0' + b.toString(16)).slice(-2); }).join('');
+  });
+}
+var unlocking = false;
+function unlock(){
+  var v = $('proKey').value.trim(), msg = $('proMsg');
+  if(unlocking) return;
+  if(!v){ msg.innerHTML = '<span class="err">Type the email you paid with, or your gift code.</span>'; return; }
+  if(v.indexOf('@') < 0){
+    if(!window.crypto || !crypto.subtle){ msg.innerHTML = '<span class="err">This browser can\'t check codes. Try another browser.</span>'; return; }
+    sha256hex(v.toUpperCase().replace(/\s+/g, '')).then(function(hx){ return giftAsk(hx).then(function(){ return hx; }); }).then(function(hx){
+      if(GIFT_OK[hx]){ PRO = {gift: hx.slice(0, 12)}; lsSet(PROKEY, PRO); track('pro-gift'); track('gift-' + hx.slice(0, 8)); msg.textContent = ''; renderAll(); say('Pro unlocked. Enjoy!'); }
+      else msg.innerHTML = '<span class="err">That code didn\'t match. Check the email it came in, or use the email you paid with.</span>';
+    }, function(){ msg.innerHTML = '<span class="err">Couldn\'t check that code right now. It may be fine: wait a few minutes and try again.</span>'; });
+    return;
+  }
+  unlocking = true; msg.textContent = 'Checking…';
+  fetch(VERIFY_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({app:APP_KEY, email:v})})
+    .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    .then(function(j){
+      unlocking = false;
+      if(j && j.ok && j.valid){ PRO = {email:v.toLowerCase()}; lsSet(PROKEY, PRO); track('pro-unlocked'); msg.textContent = ''; renderAll(); say('Pro unlocked. Thank you!'); }
+      else if(j && j.ok){ track('pro-notfound'); msg.innerHTML = '<span class="err">No purchase found for that email. Use the email you typed at checkout. Just paid? Wait a minute and try again.</span>'; }
+      else throw new Error('bad reply');
+    }).catch(function(){ unlocking = false; msg.innerHTML = '<span class="err">Couldn\'t reach the checker right now. Check your connection, or wait a few minutes and try again.</span>'; });
+}
+/* the checkout is on another site: hand buy-click straight to count.js (not the queue) and go within about a second */
+var buying = false;
+window.addEventListener('pageshow', function(){ buying = false; });
+function buyClick(e, a){
+  if(e.ctrlKey || e.metaKey || e.shiftKey){ track('buy-click'); return; }
+  e.preventDefault(); if(buying) return; buying = true;
+  var url = a.href, names = SELFTEST ? ['buy-click.' + SRC] : SRC ? ['buy-click.' + SRC, 'buy-click'] : ['buy-click'];
+  var gc = window.goatcounter && window.goatcounter.count;
+  function hit(n){ try{ window.goatcounter.count({path:n, title:n, event:true}); }catch(err){} }
+  if(gc){ hit(names[0]); if(names[1]) setTimeout(function(){ hit(names[1]); }, 450); }
+  setTimeout(function(){ location.href = url; }, gc ? (names[1] ? 900 : 350) : 150);
+  setTimeout(function(){ buying = false; }, 3000);
+}
+
+/* ---------- actions ---------- */
+function byId(id){ for(var i = 0; i < S.spawns.length; i++) if(S.spawns[i].id === id) return S.spawns[i]; return null; }
+function started(){ trackOnce('tool-start'); }
+function dropExamples(){ if(!hasExample()) return; S.spawns = S.spawns.filter(function(s){ return !s.ex; }); if(REP && !byId(REP)){ REP = ''; $('report').hidden = true; } track('example-clear'); }
+function addSpawn(){
+  dropExamples();
+  if(!isPro() && realCount() >= FREE_N){ proGate('Logging more than ' + FREE_N + ' spawns'); renderAll(); return; }
+  var s = blankSpawn(); S.spawns.push(s); S.open = s.id; save(); started(); track('spawn-added'); renderAll();
+  var el = $('e_common_' + s.id); if(el){ el.focus(); el.scrollIntoView({block:'center'}); }
+}
+function downloadFile(name, type, text){
+  var blob = new Blob([text], {type: type}), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 800);
+}
+function slug(s){ return String(s || 'spawn').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'spawn'; }
+$('rack').addEventListener('click', function(e){
+  var b = e.target.closest('[data-act]'); if(!b) return;
+  var card = b.closest('[data-id]'), sp = card && byId(card.getAttribute('data-id')); if(!sp) return;
+  var act = b.getAttribute('data-act'), c = club();
+  if(act === 'edit'){ S.open = S.open === sp.id ? '' : sp.id; save(); renderRack(); var el = document.querySelector('[data-id="' + sp.id + '"] [data-act="edit"]'); if(el) el.focus(); return; }
+  if(act === 'count'){ S.open = sp.id; save(); renderRack(); var fe = $('e_fry_' + sp.id); if(fe){ fe.focus(); fe.scrollIntoView({block:'center'}); } return; }
+  if(act === 'report'){ openReport(sp.id); return; }
+  if(act === 'ics'){ var t = BAP.ics(sp, c, new Date().toISOString()); if(!t) return; downloadFile('bap-count-day-' + slug(sp.common || sp.sci) + '.ics', 'text/calendar', t); if(!sp.ex) track('calendar'); say('Open the file to add ' + fmtDate(BAP.countDate(sp, c)) + ' to your calendar.'); return; }
+  if(act === 'del'){ if(!confirm('Delete "' + (sp.common || sp.sci || 'this spawn') + '"?')) return; S.spawns = S.spawns.filter(function(x){ return x.id !== sp.id; }); if(REP === sp.id){ REP = ''; $('report').hidden = true; } S.open = ''; save(); renderAll(); return; }
+});
+function onSpawnInput(e){
+  var el = e.target, k = el.getAttribute('data-k'); if(!k) return;
+  var card = el.closest('[data-id]'), sp = card && byId(card.getAttribute('data-id')); if(!sp) return;
+  var was = sp[k]; sp[k] = String(el.value).slice(0, 2000);
+  var wasEx = sp.ex;
+  if(sp.ex){ sp.ex = false; S.spawns = S.spawns.filter(function(x){ return !x.ex || x.id === sp.id; }); track('example-clear'); }   // typing into an example makes it yours
+  if(k === 'state'){ if(sp.state === 'submitted' && !sp.sentOn) sp.sentOn = TODAY; if(sp.state === 'approved'){ if(!sp.okOn) sp.okOn = TODAY; track('approved'); } if(sp.state === 'submitted') track('marked-sent'); if(sp.state === 'lost') track('lost'); }
+  if(k === 'fry' && sp.fry && !was) track('counted');
+  started(); save();
+  if(wasEx){ var fid = el.id; renderAll(); var back = $(fid); if(back){ back.focus(); try{ var L = back.value.length; back.setSelectionRange(L, L); }catch(x){} } return; }   // the other example tag goes: one full redraw
+  renderHead(card, sp);
+  if(REP === sp.id) renderReport();
+}
+$('rack').addEventListener('input', onSpawnInput);
+$('rack').addEventListener('change', onSpawnInput);
+
+$('club').addEventListener('change', function(){ S.club = this.value; save(); started(); track('club-set'); track('club-' + (S.club || 'none')); renderAll(); });
+$('btnRules').addEventListener('click', function(){ var s = $('rulesSec'); s.hidden = !s.hidden; this.setAttribute('aria-expanded', String(!s.hidden)); renderRules(); if(!s.hidden) s.scrollIntoView({behavior:'smooth'}); });
+$('btnRulesClose').addEventListener('click', function(){ $('rulesSec').hidden = true; $('btnRules').setAttribute('aria-expanded', 'false'); $('btnRules').focus(); });
+function myRules(){ var c = club(), id = (CLUB_BY[S.club] || CLUB_BY['custom']).id; if(!S.rules[id]) S.rules[id] = {}; return {r: S.rules[id], c: c}; }
+$('rulesSec').addEventListener('input', function(e){
+  var el = e.target, x = myRules(), r = x.r, c = x.c;
+  if(el.id === 'rFrom') r.from = el.value; else if(el.id === 'rDays') r.days = el.value; else if(el.id === 'rMin') r.minFry = el.value; else if(el.id === 'rForm') r.form = el.value.trim().slice(0, 500);
+  else if(el.hasAttribute('data-cl')){ var cl = c.classes.map(function(q){ return {k:q.k, name:q.name, pts:q.pts, eg:q.eg || ''}; }), i = +el.getAttribute('data-cl'), fk = el.getAttribute('data-f'); if(!cl[i]) return; cl[i][fk] = fk === 'pts' ? (isFinite(BAP.num(el.value)) ? BAP.num(el.value) : 0) : el.value.slice(0, 200); r.classes = cl; }
+  else if(el.hasAttribute('data-lv')){ var lv = c.levels.map(function(q){ return {name:q.name, pts:q.pts}; }), j = +el.getAttribute('data-lv'), fl = el.getAttribute('data-f'); if(!lv[j]) return; lv[j][fl] = fl === 'pts' ? (isFinite(BAP.num(el.value)) ? BAP.num(el.value) : 0) : el.value.slice(0, 200); r.levels = lv; }
+  else return;
+  save(); trackOnce('rules-edit'); renderClub(); renderMeter(); renderRack();
+});
+$('btnAddClass').addEventListener('click', function(){ var x = myRules(); var cl = x.c.classes.map(function(q){ return {k:q.k, name:q.name, pts:q.pts, eg:q.eg || ''}; }); cl.push({k:'c' + Date.now().toString(36), name:'New class', pts:5, eg:''}); x.r.classes = cl; save(); trackOnce('rules-edit'); renderAll(); });
+$('btnAddLevel').addEventListener('click', function(){ var x = myRules(); var lv = x.c.levels.map(function(q){ return {name:q.name, pts:q.pts}; }); lv.push({name:'New level', pts:(lv.length ? lv[lv.length - 1].pts : 0) + 50}); x.r.levels = lv; save(); trackOnce('rules-edit'); renderAll(); });
+$('btnResetRules').addEventListener('click', function(){ var id = (CLUB_BY[S.club] || CLUB_BY['custom']).id; delete S.rules[id]; save(); renderAll(); say('Back to the published rules.'); });
+
+['Name','Num','Email','Phone','Club'].forEach(function(K){ $('me' + K).addEventListener('input', function(){ S.me[K.toLowerCase()] = this.value.slice(0, 200); save(); trackOnce('details-set'); if(REP) renderReport(); }); });
+$('btnAdd').addEventListener('click', addSpawn);
+$('btnRepClose').addEventListener('click', function(){ REP = ''; $('report').hidden = true; });
+$('repTable').addEventListener('click', function(e){
+  var b = e.target.closest('[data-copy]'); if(!b) return; var sp = repSpawn(); if(!sp) return;
+  var row = BAP.reportRows(sp, club(), S.me, TODAY)[+b.getAttribute('data-copy')]; if(!row) return;
+  copyText(row[1]).then(function(){ say(row[0] + ' copied.'); reportOut('copy-field'); }, function(){ say('Couldn\'t copy: select the text and copy it by hand.'); });
+});
+$('btnCopyAll').addEventListener('click', function(){ var sp = repSpawn(); if(!sp) return; copyText(BAP.reportText(sp, club(), S.me, TODAY)).then(function(){ say('Report copied. Paste it into an email or the form.'); reportOut('copy-all'); }, function(){ say('Couldn\'t copy: select the text and copy it by hand.'); }); });
+$('btnPrint').addEventListener('click', printReport);
+$('formLink').addEventListener('click', function(){ var sp = repSpawn(); if(sp && !sp.ex) track('form-link'); });
+$('btnMarkSent').addEventListener('click', function(){ var sp = repSpawn(); if(!sp) return; if(sp.ex){ say('That\'s an example. Log your own spawn first.'); return; } sp.state = 'submitted'; sp.sentOn = sp.sentOn || TODAY; save(); track('marked-sent'); renderAll(); say('Marked as sent. Its points show as waiting on the club.'); });
+$('btnShare').addEventListener('click', function(){ copyText(shareLink()).then(function(){ say('Link copied.'); track('share-copy'); }, function(){ say(shareLink()); }); });
+$('btnUnlock').addEventListener('click', unlock);
+$('proKey').addEventListener('keydown', function(e){ if(e.key === 'Enter') unlock(); });
+$('buyLink').addEventListener('click', function(e){ buyClick(e, this); });
+$('buyLink').addEventListener('auxclick', function(e){ if(e.button === 1) track('buy-click'); });
+$('btnBackup').addEventListener('click', function(){
+  if(!isPro()){ proGate('The backup file'); return; }
+  downloadFile('bap-log-backup-' + TODAY + '.json', 'application/json', JSON.stringify(S, null, 1)); track('backup');
+});
+$('restoreFile').addEventListener('change', function(){
+  var file = this.files && this.files[0]; this.value = ''; if(!file) return;
+  var rd = new FileReader();
+  rd.onload = function(){
+    var st = null; try{ st = JSON.parse(rd.result); }catch(e){}
+    if(!st || st.v !== 1 || !Array.isArray(st.spawns)){ say('That file isn\'t a BAP Log backup.'); return; }
+    if(!confirm('Replace what\'s on this device with the ' + st.spawns.length + ' spawns in this file?')) return;
+    lsSet(KEY, st); S = load(); REP = ''; $('report').hidden = true; renderAll(); track('restore'); say('Backup opened.');
+  };
+  rd.readAsText(file);
+});
+window.addEventListener('storage', function(e){ if(e.key === KEY){ S = load(); renderAll(); } else if(e.key === PROKEY){ PRO = lsGet(PROKEY, null); renderPro(); } });
+
+renderAll();
+if(UNSAVED || lsGet(KEY, 'x') === 'x'){ /* nothing stored yet: examples on screen, saved on first change */ }
+var scrolled = false; window.addEventListener('scroll', function(){ if(window.scrollY > 200) scrolled = true; }, {passive:true});
+try{ var seenPro = false, proT = 0; new IntersectionObserver(function(es){ es.forEach(function(x){
+  clearTimeout(proT);
+  if(x.isIntersecting && !seenPro && !isPro()) proT = setTimeout(function(){ if(!scrolled) return; seenPro = true; track('pro-view'); }, 2000);
+}); }, {threshold:0.4}).observe($('proSec')); }catch(e){}
+var GC_CODE = 'baplog';
+if(GC_CODE && !(function(){ try{ return localStorage.getItem('skipgc') === 't'; }catch(e){ return false; } })()){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); document.head.appendChild(gs); }
+(function(){
+  var q = new URLSearchParams(location.search);
+  var via = (q.get('via') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20), af = (q.get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+  if(VIA_EV) track('via-' + VIA_EV);
+  if(UNSHARE) track('unshare-' + UNSHARE);
+  if(af) track('aff-' + af);
+  if(q.get('bought') === '1' && !isPro()) setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400);
+  if(via.indexOf('selftest') === 0 && q.get('fire') === 'all') ALL_EV.forEach(function(n){ track(n); });   // live check only: every event once, each as <event>.selftest*
+})();
+/* ---------- paid pass-on links (11-30; the same block in 15 tools, only its last line differs) ----------
+   Someone who came in on X's pass-on link (?via=X-s) is remembered for 60 days. If samsbench.com/data/paid.json has a checkout link for X at
+   this page's price, a press on Buy goes there. Anything else (?a=, no table, another price, X's own browser): Buy works as before. Counts nothing. */
+(function(P, OWN, RE, HOME, PRICE){
+  var K = P + '.paid', MINE = P + '.pown', D60 = 60 * 864e5, tier = PRICE.replace('$', ''), m = null, now = null, table = null;
+  function get(k){ var s = null; try{ s = localStorage.getItem(k); return JSON.parse(s); }catch(e){ return s; } }
+  function set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  function mine(x){ return [].concat(get(OWN), get(MINE)).indexOf(x) >= 0; }   // this browser opened X's own link: it is X
+  function src(){ var r = now || get(K); return r && Date.now() - r.t < D60 && !mine(r.v) ? r.v : ''; }   // `now` also works with storage blocked
+  function aff(){ var s = get(P + '.aff'); return s && (typeof s !== 'object' || (s.a && Date.now() - s.t < D60)); }
+  try{ m = RE.exec((new URLSearchParams(location.search).get('via') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20)); }catch(e){}
+  if(m && m[2]){ if(!mine(m[1])) set(K, now = {v: m[1], t: Date.now()}); }
+  else if(m){
+    if(!mine(m[1])) set(MINE, [m[1]].concat(get(MINE) || []).slice(0, 20));
+    try{ if((get(K) || {}).v === m[1]) localStorage.removeItem(K); }catch(e){}
+  }
+  if(src()) try{
+    var ac = new AbortController(); setTimeout(function(){ ac.abort(); }, 3000);
+    fetch('https://samsbench.com/data/paid.json', {signal: ac.signal}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ table = j; }).catch(function(){});
+  }catch(e){}
+  function swap(e){ try{
+    var a = e.button !== 2 && e.target.closest('a'), x = src(), r, was;
+    if(!a || a.href !== HOME || !x || !table || aff() || !(r = table[x][tier]) || Number(String(r.price).replace('$', '')) !== Number(tier)) return;
+    if(typeof r.url !== 'string' || !/^https:\/\/whop\.com\/checkout\/ch_[A-Za-z0-9]+\/?$/.test(r.url)) return;
+    was = a.getAttribute('href'); a.href = r.url;
+    setTimeout(function(){ if(a.href === r.url) a.setAttribute('href', was); }, 0);   // the page's own link again once this press is on its way
+  }catch(err){} }
+  ['click', 'auxclick'].forEach(function(t){ document.addEventListener(t, swap, true); });
+})('bap', 'bap.vias', /^(bl[cao]-[a-z0-9]{4}|blb\d{4})(-s)?$/, CHECKOUT_HOME, PRICE);
+window.BAPP = {state:function(){ return S; }, club:club, pending:function(){ return QUEUE.length + (SENDING ? 1 : 0); }, today:function(){ return TODAY; }};   // for tests
+})();
+</script>
+<datalist id="methods"><option value="Egg scatterer"><option value="Egg layer (eggs stuck to glass or plants)"><option value="Cave spawner"><option value="Substrate spawner"><option value="Mouthbrooder"><option value="Bubble nester"><option value="Livebearer"><option value="Annual (eggs in peat)"><option value="Mop spawner"><option value="Shell dweller"></datalist>
+</body>
+</html>

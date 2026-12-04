@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* 12-04 media-c: Whop's checkout can come back as ?receipt_id=…&checkout_status=success without our ?bought=1 (bizz-n18 live test). Read that as bought=1 and drop Whop's payment ids from the address, before any other script or the counter runs. */(function(){try{var q=new URLSearchParams(location.search);if(q.get('checkout_status')!=='success')return;['receipt_id','payment_id','checkout_status','status','state_id'].forEach(function(k){q.delete(k);});q.set('bought','1');history.replaceState(null,'',location.pathname+'?'+q.toString()+location.hash);}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BAP Log: your club's breeder award spawns, counted to the day</title>
 <meta name="description" content="Free BAP tracker for aquarium club members. Log each spawn, see the day your club wants the fry counted, add it to your phone calendar, track your points to the next breeder level, and copy the report into your club's BAP form.">
@@ -142,6 +143,7 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
   body{background:#fff}
   body > *:not(#printArea){display:none!important}
   #printArea{display:block;font:12pt/1.4 Georgia,serif;color:#000}
+  body.plainprint > *:not(#printArea):not(#toast){display:revert!important} body.plainprint #printArea{display:none!important}
   #printArea table{width:100%;border-collapse:collapse}
   #printArea td{border:1px solid #000;padding:5px 8px;vertical-align:top}
   #printArea td.k{width:35%;font-weight:bold}
@@ -174,6 +176,7 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
 </div>
 
 <main class="wrap">
+  <p id="unsaved" class="miss" role="alert" hidden style="margin:14px 0 0;border:2px solid var(--due)"><b>This browser isn't saving your log.</b> It may be in private mode or out of space. Anything you type is gone when you close the page: use "Download a backup file" below, or open the page in a normal browser window.</p>
   <section class="meter" id="meter" aria-label="Your BAP points"></section>
 
   <section aria-labelledby="hRack">
@@ -282,9 +285,15 @@ var BAP = (function(){
   function int0(v){ var n = num(v); return isFinite(n) && n >= 0 ? Math.floor(n) : NaN; }
 
   /* The rule for one spawn: the club's, with this spawn's own "days" / "min fry" if the member typed one (species exceptions). */
+  var FROMS = ['spawn', 'hatch', 'free'];
+  /* club.fromBy: some clubs start the clock differently by spawning method (PVAS: livebearers at birth, mouthbrooders at the release
+     of free-swimming fry). The method text the member picked decides. */
+  function methodKind(sp){ var m = String(sp.method || '').toLowerCase(); return /mouth ?brood/.test(m) ? 'mouthbrooder' : /live ?bear/.test(m) ? 'livebearer' : ''; }
   function ruleFor(sp, club){
-    var d = int0(sp.days), m = int0(sp.minFry);
-    return {from: ['spawn', 'hatch', 'free'].indexOf(club.from) >= 0 ? club.from : 'spawn', days: isFinite(d) && d > 0 ? d : (club.days >= 0 ? club.days : 60), minFry: isFinite(m) && m > 0 ? m : club.minFry};
+    var d = int0(sp.days), m = int0(sp.minFry), c = classOf(sp, club), from = FROMS.indexOf(club.from) >= 0 ? club.from : 'spawn', mk = methodKind(sp);
+    if(mk && club.fromBy && FROMS.indexOf(club.fromBy[mk]) >= 0) from = club.fromBy[mk];
+    var minFry = isFinite(m) && m > 0 ? m : c && c.minFry > 0 ? c.minFry : club.minFry;
+    return {from: from, days: String(sp.days == null ? '' : sp.days).trim() !== '' && isFinite(d) ? d : (club.days >= 0 ? club.days : 60), minFry: minFry, byMethod: !!(mk && club.fromBy && club.fromBy[mk])};
   }
   function dayZero(sp, club){ var r = ruleFor(sp, club); var z = r.from === 'free' ? sp.free : r.from === 'hatch' ? sp.hatched : sp.spawned; return isISO(z) ? z : ''; }
   function countDate(sp, club){ var z = dayZero(sp, club), r = ruleFor(sp, club); return z && r.days >= 0 ? addDays(z, r.days) : ''; }
@@ -310,32 +319,40 @@ var BAP = (function(){
   }
   function daysLeft(sp, club, today){ var cd = countDate(sp, club); return cd ? diffDays(today, cd) : null; }
 
-  function classOf(sp, club){ for(var i = 0; i < club.classes.length; i++) if(club.classes[i].k === sp.cls) return club.classes[i]; return null; }
+  function classOf(sp, club){ var L = club.classes || []; for(var i = 0; i < L.length; i++) if(L[i].k === sp.cls) return L[i]; return null; }
   /* points: the member's own number wins (the chair decides), else the class value; NaN = unknown */
   function points(sp, club){
     var own = num(sp.pts), c = classOf(sp, club), bonus = num(sp.bonus), base = isFinite(own) && own >= 0 ? own : c && isFinite(c.pts) ? c.pts : NaN;
     return isFinite(base) && isFinite(bonus) && bonus > 0 ? base + bonus : base;   // bonus: first in club, article, CARES ... as the chair gives it
   }
+  function roman(n){ var r = '', v = [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]; v.forEach(function(x){ while(n >= x[0]){ r += x[1]; n -= x[0]; } }); return r; }
+  function everyName(e, n){ return e.name.replace('{n}', String(n)).replace('{r}', roman(n)); }
   /* award ladder; club.every = {pts, name} adds one level per `pts` above the top (GSAS Master 1, 2, 3 ...) */
   function levelAt(total, club){
     var L = club.levels.slice().sort(function(a, b){ return a.pts - b.pts; }), got = null, next = null;
     for(var i = 0; i < L.length; i++){ if(total >= L[i].pts) got = L[i]; else { next = L[i]; break; } }
     if(!next && club.every && club.every.pts > 0 && L.length){
       var top = L[L.length - 1], k = Math.floor((total - top.pts) / club.every.pts);
-      if(total >= top.pts && k >= 1) got = {name: club.every.name.replace('{n}', String(k + club.every.start - 1)), pts: top.pts + k * club.every.pts};
-      next = {name: club.every.name.replace('{n}', String(Math.max(k, 0) + club.every.start)), pts: top.pts + (Math.max(k, 0) + 1) * club.every.pts};
+      if(total >= top.pts && k >= 1) got = {name: everyName(club.every, k + club.every.start - 1), pts: top.pts + k * club.every.pts};
+      next = {name: everyName(club.every, Math.max(k, 0) + club.every.start), pts: top.pts + (Math.max(k, 0) + 1) * club.every.pts};
     }
     return {level: got, next: next, gap: next ? next.pts - total : 0};
   }
   /* species key for "points only once per species / color form" */
-  function speciesKey(sp){ return (String(sp.sci || sp.common || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + '|' + String(sp.variant || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()); }
+  function speciesKey(sp, club){ return (String(sp.sci || sp.common || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + '|' + (club && club.variants === false ? '' : String(sp.variant || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim())); }
   function totals(spawns, club, today){
-    var t = {approved: 0, pending: 0, ready: 0, unknown: 0, species: 0, dupes: {}}, seen = {};
+    var t = {approved: 0, pending: 0, ready: 0, unknown: 0, species: 0, culture: 0, dupes: {}}, best = {}, RANK = {approved: 5, submitted: 4, ready: 3, short: 2, due: 2, growing: 1, waiting: 1};
+    /* points once per species: the spawn that got furthest (approved > sent > ready > the rest; first logged on a tie) is the one that counts */
+    if(club.once) spawns.forEach(function(sp){
+      var st = status(sp, club, today), k = speciesKey(sp, club);
+      if(st === 'lost' || k.charAt(0) === '|') return;
+      if(!best[k] || RANK[st] > RANK[status(best[k], club, today)]) best[k] = sp;
+    });
     spawns.forEach(function(sp){
-      var st = status(sp, club, today), p = points(sp, club), k = speciesKey(sp);
+      var st = status(sp, club, today), p = points(sp, club), k = speciesKey(sp, club), c = classOf(sp, club);
       if(st === 'lost') return;
-      if(k !== '|'){ if(seen[k] && club.once) t.dupes[sp.id] = seen[k]; else seen[k] = sp.id; }
-      if(t.dupes[sp.id]) return;   // a second spawn of the same species earns nothing where points are once per species
+      if(best[k] && best[k] !== sp){ t.dupes[sp.id] = best[k].id; return; }   // a second spawn of the same species earns nothing where points are once per species
+      if(c && c.award){ if(st === 'approved' && isFinite(p)) t.culture += p; return; }   // e.g. GSAS Class F counts only toward the Culture Award
       if(!isFinite(p)){ if(st === 'approved' || st === 'submitted' || st === 'ready') t.unknown++; return; }
       if(st === 'approved'){ t.approved += p; t.species++; }
       else if(st === 'submitted') t.pending += p;
@@ -348,10 +365,11 @@ var BAP = (function(){
 
   var SPAWN_FIELDS = [
     ['sci', 'Species (scientific name)'], ['common', 'Common name'], ['variant', 'Color form / variety'], ['cls', 'Class'],
-    ['spawned', 'Date of spawn'], ['hatched', 'Date fry hatched / born'], ['free', 'Date fry free-swimming'], ['countOn', 'Count date'], ['fry', 'Fry alive at count'],
+    ['spawned', 'Date of spawn'], ['hatched', 'Date fry hatched / born'], ['free', 'Date fry free-swimming'], ['countOn', 'Date counted'], ['fry', 'Fry alive at count'],
+    ['firstClub', 'First spawn of this species in the club?'], ['cares', 'CARES species?'],
     ['eggs', 'Eggs / fry at first (approx.)'], ['method', 'Spawning method'], ['tank', 'Tank size'], ['temp', 'Temperature'],
-    ['ph', 'pH'], ['hard', 'Hardness (GH/KH or TDS)'], ['water', 'Water changes'], ['setup', 'Tank setup / spawning site'],
-    ['parentFood', 'Food for parents'], ['fryFood', 'First food for fry'], ['source', 'Where the parents came from'],
+    ['ph', 'pH'], ['hard', 'Hardness (GH/KH or TDS)'], ['water', 'Water changes'], ['setup', 'Tank setup / spawning site'], ['substrate', 'Substrate'], ['filter', 'Filtration'], ['light', 'Lighting'], ['tankmates', 'Tank mates'],
+    ['parentFood', 'Food for parents'], ['fryFood', 'First food for fry'], ['source', 'Parents: wild, tank raised, where from'],
     ['witness', 'Witness'], ['notes', 'Notes']
   ];
   /* report rows: [label, value] in the order a club form asks, only non-empty ones */
@@ -363,7 +381,7 @@ var BAP = (function(){
     SPAWN_FIELDS.forEach(function(f){
       var k = f[0];
       if(k === 'cls'){ if(c) add('Class', c.name + (isFinite(p) ? ' (' + p + ' points' + (num(sp.bonus) > 0 ? ' with ' + num(sp.bonus) + ' bonus' : '') + ')' : '')); else if(isFinite(p)) add('Points claimed', String(p)); return; }
-      if(k === 'countOn'){ add(f[1], cd); return; }
+      if(k === 'countOn'){ add(f[1], isISO(sp.countedOn) ? sp.countedOn : cd); return; }
       add(f[1], sp[k]);
     });
     return rows;
@@ -374,12 +392,17 @@ var BAP = (function(){
 
   /* calendar file: an all-day event on count day with a reminder the evening before (alarm at -PT15H from midnight = 9 am the day before) */
   function icsEscape(s){ return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
-  function fold(line){ var out = [], s = line; while(s.length > 73){ out.push(s.slice(0, 73)); s = ' ' + s.slice(73); } out.push(s); return out.join('\r\n'); }
+  function bytes(ch){ var c = ch.codePointAt(0); return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; }
+  function fold(line){   // RFC 5545: at most 75 octets per line, continuation lines start with a space
+    var out = [], cur = '', n = 0;
+    Array.from(line).forEach(function(ch){ var b = bytes(ch); if(n + b > 75){ out.push(cur); cur = ' '; n = 1; } cur += ch; n += b; });
+    out.push(cur); return out.join('\r\n');
+  }
   function ics(sp, club, stampISO){
     var cd = countDate(sp, club); if(!cd) return '';
     var r = ruleFor(sp, club), d = cd.replace(/-/g, ''), d2 = addDays(cd, 1).replace(/-/g, ''), name = sp.common || sp.sci || 'spawn';
     var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//samsbench//BAP Log//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
-      'UID:' + sp.id + '-' + d + '@samsbench.com', 'DTSTAMP:' + stampISO.replace(/[-:]/g, '').replace(/\.\d+/, ''),
+      'UID:' + sp.id + '@samsbench.com', 'DTSTAMP:' + stampISO.replace(/[-:]/g, '').replace(/\.\d+/, ''),
       'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + d2,
       'SUMMARY:' + icsEscape('BAP count day: ' + name),
       'DESCRIPTION:' + icsEscape('Day ' + r.days + ' from ' + ({free: 'free-swimming', hatch: 'hatching / birth', spawn: 'the spawn'})[r.from] + '. Count the fry' + (r.minFry ? ' (club minimum ' + r.minFry + ')' : '') + ', take a photo, and build the report in BAP Log: https://samsbench.com/bap-log/'),
@@ -388,7 +411,7 @@ var BAP = (function(){
     return lines.map(fold).join('\r\n') + '\r\n';
   }
 
-  return {isISO: isISO, addDays: addDays, diffDays: diffDays, num: num, ruleFor: ruleFor, dayZero: dayZero, countDate: countDate,
+  return {methodKind: methodKind, isISO: isISO, addDays: addDays, diffDays: diffDays, num: num, ruleFor: ruleFor, dayZero: dayZero, countDate: countDate,
           status: status, daysLeft: daysLeft, classOf: classOf, points: points, levelAt: levelAt, speciesKey: speciesKey, totals: totals,
           SPAWN_FIELDS: SPAWN_FIELDS, reportRows: reportRows, reportText: reportText, ics: ics};
 })();
@@ -405,7 +428,7 @@ var CLUBS = [
 "minFry": 6,
 "once": false,
 "witness": false,
-"form": "https://forms.gle/CYo3oz2eR1M9JL616",
+"form": "",
 "src": "https://docs.google.com/document/d/1EXbIyDGkmy4j6S5vBQyZ0kN-Iafy-dXJVXn-Hs0Vv10/edit",
 "checked": "2026-12-04",
 "note": "Points come from the club's species list: type them in on each spawn. Repeat spawns and color varieties score reduced points here.",
@@ -438,7 +461,7 @@ var CLUBS = [
 ],
 "every": {
 "pts": 200,
-"name": "Master {n}",
+"name": "Master {r}",
 "start": 3
 }
 },
@@ -522,7 +545,9 @@ var CLUBS = [
 "pts": 4000
 }
 ],
-"every": null
+"every": null,
+"variants": false,
+"levelNote": "Some levels also ask for a number of species or classes; the bar counts points only."
 },
 {
 "id": "cas",
@@ -596,7 +621,12 @@ var CLUBS = [
 "pts": 2000
 }
 ],
-"every": null
+"every": null,
+"notify": {
+"days": 10,
+"from": "free",
+"what": "Get the fry witnessed"
+}
 },
 {
 "id": "coast",
@@ -615,25 +645,29 @@ var CLUBS = [
 "k": "ClassA",
 "name": "Class A",
 "pts": 5,
-"eg": "raise and donate 10 fry"
+"eg": "raise and donate 10 fry",
+"minFry": 10
 },
 {
 "k": "ClassB",
 "name": "Class B",
 "pts": 10,
-"eg": "raise and donate 8 fry"
+"eg": "raise and donate 8 fry",
+"minFry": 8
 },
 {
 "k": "ClassC",
 "name": "Class C",
 "pts": 15,
-"eg": "raise and donate 6 fry"
+"eg": "raise and donate 6 fry",
+"minFry": 6
 },
 {
 "k": "ClassD",
 "name": "Class D",
 "pts": 20,
-"eg": "raise and donate 4 fry; witness offered within 2 weeks"
+"eg": "raise and donate 4 fry; witness offered within 2 weeks",
+"minFry": 4
 }
 ],
 "levels": [
@@ -658,7 +692,9 @@ var CLUBS = [
 "pts": 500
 }
 ],
-"every": null
+"every": null,
+"variants": false,
+"levelNote": "Some levels also ask for a number of species or classes; the bar counts points only."
 },
 {
 "id": "cca",
@@ -677,25 +713,29 @@ var CLUBS = [
 "k": "CategoryA",
 "name": "Category A",
 "pts": 10,
-"eg": "easy to breed (e.g. Aulonocara, Pseudotropheus, Pelvicachromis pulcher, blue/green acaras)"
+"eg": "easy to breed (e.g. Aulonocara, Pseudotropheus, Pelvicachromis pulcher, blue/green acaras)",
+"minFry": 6
 },
 {
 "k": "CategoryB",
 "name": "Category B",
 "pts": 20,
-"eg": "more challenging (aggression, size, diet or water)"
+"eg": "more challenging (aggression, size, diet or water)",
+"minFry": 3
 },
 {
 "k": "CategoryC",
 "name": "Category C",
 "pts": 30,
-"eg": "demanding; rare or uncommon"
+"eg": "demanding; rare or uncommon",
+"minFry": 3
 },
 {
 "k": "CategoryD",
 "name": "Category D",
 "pts": 50,
-"eg": "most demanding; rarely bred"
+"eg": "most demanding; rarely bred",
+"minFry": 3
 }
 ],
 "levels": [
@@ -732,7 +772,11 @@ var CLUBS = [
 "pts": 2000
 }
 ],
-"every": null
+"every": null,
+"fromBy": {
+"mouthbrooder": "free"
+},
+"levelNote": "Some levels also ask for a number of species or classes; the bar counts points only."
 },
 {
 "id": "ccac",
@@ -745,31 +789,35 @@ var CLUBS = [
 "form": "https://www.ccacaqclub.org/wp-content/uploads/2022/04/BAP-Form-Rev-B.pdf",
 "src": "https://www.ccacaqclub.org/wp-content/uploads/2024/03/CCAC-Breeder-Award-Program-Rules-Rev-D.pdf",
 "checked": "2026-12-04",
-"note": "Class points as printed in the club's point table; an article adds a bonus.",
+"note": "An article of 250+ words adds 3 points (classes A, B) or 10 (C, D): put it under Bonus points.",
 "classes": [
 {
 "k": "ClassA",
 "name": "Class A",
-"pts": 8,
-"eg": "livebearers not listed elsewhere, Oryzias, snails, danios, convicts/firemouths/blue acara/jewels, easy killies, white clouds, Australian rainbows"
+"pts": 5,
+"eg": "livebearers not listed elsewhere, Oryzias, snails, danios, convicts/firemouths/blue acara/jewels, easy killies, white clouds, Australian rainbows",
+"minFry": 10
 },
 {
 "k": "ClassB",
 "name": "Class B",
-"pts": 13,
-"eg": "barbs, Colisa/bettas/paradise fish, goldfish/koi/carp, halfbeaks, other mop-spawning killies, other rainbows, other cichlids (angelfish, Tilapia, severums)"
+"pts": 10,
+"eg": "barbs, Colisa/bettas/paradise fish, goldfish/koi/carp, halfbeaks, other mop-spawning killies, other rainbows, other cichlids (angelfish, Tilapia, severums)",
+"minFry": 10
 },
 {
 "k": "ClassC",
 "name": "Class C",
-"pts": 15,
-"eg": "goodeids, larger gouramis, all Corydoras, characins not in D, most cichlids incl. Africans/dwarfs, soil-spawning killies, Belonesox, seahorses, sunfish"
+"pts": 5,
+"eg": "goodeids, larger gouramis, all Corydoras, characins not in D, most cichlids incl. Africans/dwarfs, soil-spawning killies, Belonesox, seahorses, sunfish",
+"minFry": 5
 },
 {
 "k": "ClassD",
 "name": "Class D",
-"pts": 20,
-"eg": "chocolate gourami, neons/cardinals/hatchets/silver dollars/piranhas/pencilfish/rasboras, other catfish, Anableps, marine not in C, discus, Uaru, frontosa"
+"pts": 10,
+"eg": "chocolate gourami, neons/cardinals/hatchets/silver dollars/piranhas/pencilfish/rasboras, other catfish, Anableps, marine not in C, discus, Uaru, frontosa",
+"minFry": 5
 }
 ],
 "levels": [
@@ -790,7 +838,8 @@ var CLUBS = [
 "pts": 1500
 }
 ],
-"every": null
+"every": null,
+"levelNote": "Some levels also ask for a number of species or classes; the bar counts points only."
 },
 {
 "id": "dsas",
@@ -856,7 +905,8 @@ var CLUBS = [
 "pts": 2000
 }
 ],
-"every": null
+"every": null,
+"levelNote": "Some levels also ask for a number of species or classes; the bar counts points only."
 },
 {
 "id": "gcas",
@@ -919,9 +969,10 @@ var CLUBS = [
 },
 {
 "k": "ClassF",
-"name": "Class F",
+"name": "Class F (Culture Award only)",
 "pts": 5,
-"eg": "Cultivable food organisms (snails, brine shrimp, worms); points apply to the Culture Award only"
+"eg": "Cultivable food organisms (snails, brine shrimp, worms); points apply to the Culture Award only",
+"award": "culture"
 }
 ],
 "levels": [
@@ -966,6 +1017,18 @@ var CLUBS = [
 "note": "Class A is 5 or 10 points depending on the fish: check the points list.",
 "classes": [
 {
+"k": "A5",
+"name": "A (5-point fish)",
+"pts": 5,
+"eg": ""
+},
+{
+"k": "A10",
+"name": "A (10-point fish)",
+"pts": 10,
+"eg": ""
+},
+{
 "k": "B",
 "name": "B",
 "pts": 15,
@@ -975,13 +1038,15 @@ var CLUBS = [
 "k": "C",
 "name": "C",
 "pts": 20,
-"eg": "more demanding; typically rare/uncommon"
+"eg": "more demanding; typically rare/uncommon",
+"minFry": 3
 },
 {
 "k": "D",
 "name": "D",
 "pts": 25,
-"eg": "rarely or never spawned in captivity"
+"eg": "rarely or never spawned in captivity",
+"minFry": 3
 }
 ],
 "levels": [
@@ -1043,7 +1108,9 @@ var CLUBS = [
 "pts": 3000
 }
 ],
-"every": null
+"every": null,
+"variants": false,
+"levelNote": "Some levels also ask for a number of species or classes; the bar counts points only."
 },
 {
 "id": "pvas",
@@ -1113,7 +1180,17 @@ var CLUBS = [
 "pts": 500
 }
 ],
-"every": null
+"every": null,
+"fromBy": {
+"mouthbrooder": "free",
+"livebearer": "hatch"
+},
+"notify": {
+"days": 10,
+"from": "free",
+"what": "Email bap@pvas.com"
+},
+"levelNote": "Some levels also ask for a number of species or classes; the bar counts points only."
 },
 {
 "id": "ras",
@@ -1177,31 +1254,36 @@ var CLUBS = [
 "k": "A",
 "name": "A",
 "pts": 5,
-"eg": "guppy, platy"
+"eg": "guppy, platy",
+"minFry": 6
 },
 {
 "k": "B",
 "name": "B",
 "pts": 10,
-"eg": "barbs, zebras, African mbuna"
+"eg": "barbs, zebras, African mbuna",
+"minFry": 6
 },
 {
 "k": "C",
 "name": "C",
 "pts": 15,
-"eg": "moderate problems (aggression, water, diet, sexing, fry care)"
+"eg": "moderate problems (aggression, water, diet, sexing, fry care)",
+"minFry": 5
 },
 {
 "k": "D",
 "name": "D",
 "pts": 20,
-"eg": "very difficult, e.g. neons"
+"eg": "very difficult, e.g. neons",
+"minFry": 4
 },
 {
 "k": "E",
 "name": "E",
 "pts": 25,
-"eg": "rarely/never bred or fresh-brackish life cycle, e.g. black ghost, Amano shrimp"
+"eg": "rarely/never bred or fresh-brackish life cycle, e.g. black ghost, Amano shrimp",
+"minFry": 3
 }
 ],
 "levels": [],
@@ -1258,9 +1340,10 @@ var CLUBS = [
 },
 {
 "k": "Culture",
-"name": "Culture",
+"name": "Culture (Culture Award only)",
 "pts": 5,
-"eg": "Food cultures (snails, brine shrimp, worms); Culture Award only"
+"eg": "Food cultures (snails, brine shrimp, worms); Culture Award only",
+"award": "culture"
 }
 ],
 "levels": [
@@ -1297,25 +1380,25 @@ var CLUBS = [
 "note": "Most clubs we read count 60 days and ask for 6 fry; type in your club's own numbers.",
 "classes": [
 {
-"k": "A",
+"k": "ClassA",
 "name": "Class A",
 "pts": 5,
 "eg": ""
 },
 {
-"k": "B",
+"k": "ClassB",
 "name": "Class B",
 "pts": 10,
 "eg": ""
 },
 {
-"k": "C",
+"k": "ClassC",
 "name": "Class C",
 "pts": 15,
 "eg": ""
 },
 {
-"k": "D",
+"k": "ClassD",
 "name": "Class D",
 "pts": 20,
 "eg": ""
@@ -1375,8 +1458,8 @@ function shareLink(){
   return SITE + '?via=' + (/^(bl[cao]-[a-z0-9]{4}|blb\d{4})$/.test(own) ? own + '-s' : 'share');
 }
 var FUNNEL_EV = {'tool-start':1, 'spawn-added':1, 'club-set':1, 'calendar':1, 'counted':1, 'report-open':1, 'report-out':1, 'marked-sent':1,
-                 'pro-view':1, 'pro-limit':1, 'buy-click':1, 'pro-unlocked':1, 'pro-gift':1, 'share-copy':1};
-var ALL_EV = ['tool-start','spawn-added','club-set','calendar','counted','report-open','report-out','marked-sent','pro-view','pro-limit','buy-click',
+                 'pro-view':1, 'pro-limit':1, 'buy-click':1, 'bought-return':1, 'pro-unlocked':1, 'pro-gift':1, 'share-copy':1};
+var ALL_EV = ['tool-start','spawn-added','club-set','calendar','counted','report-open','report-out','marked-sent','pro-view','pro-limit','buy-click','bought-return',
               'pro-unlocked','pro-gift','share-copy','copy-all','copy-field','print-report','form-link','approved','rules-edit','details-set',
               'example-clear','pro-notfound','backup','restore','lost'];
 var ONCE = {}, QUEUE = [], SENDING = false, GC_READY = 0, HUSH = false;
@@ -1398,7 +1481,7 @@ function drain(){
   try{ window.goatcounter.count({path: n, title: n, event: true}); }catch(e){}
   setTimeout(function(){ SENDING = false; drain(); }, 700);
 }
-function trackOnce(name){ if(HUSH || ONCE[name]) return; ONCE[name] = 1; track(name); }
+function trackOnce(name){ if(HUSH || ONCE[name]) return; ONCE[name] = 1; track(name.split('|')[0]); }   // "event|spawn id": once per spawn
 
 /* ---------- state ---------- */
 function lsGet(k, d){ try{ var t = localStorage.getItem(k); return t ? JSON.parse(t) : d; }catch(e){ return d; } }
@@ -1411,7 +1494,8 @@ var TODAY = isoToday();
 function fmtDate(iso, withYear){ if(!BAP.isISO(iso)) return ''; return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', withYear ? {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'} : {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'}); }
 
 var CLUB_BY = {}; CLUBS.forEach(function(c){ CLUB_BY[c.id] = c; });
-var TEXT_KEYS = ['sci','common','variant','cls','pts','bonus','spawned','hatched','free','days','minFry','fry','eggs','method','tank','temp','ph','hard','water','setup','parentFood','fryFood','source','witness','notes','sentOn','okOn'];
+var TEXT_KEYS = ['sci','common','variant','cls','pts','bonus','spawned','hatched','free','days','minFry','fry','countedOn','eggs','method','tank','temp','ph','hard','water','setup',
+                 'substrate','filter','light','tankmates','firstClub','cares','parentFood','fryFood','source','witness','notes','sentOn','okOn'];
 function blankSpawn(){ var s = {id: uid(), state: 'open', ex: false}; TEXT_KEYS.forEach(function(k){ s[k] = ''; }); s.spawned = TODAY; return s; }
 function example(){
   var a = blankSpawn(), b = blankSpawn();
@@ -1420,19 +1504,35 @@ function example(){
   return {v: 1, club: '', rules: {}, me: {name:'', num:'', email:'', phone:'', club:''}, spawns: [a, b], open: ''};
 }
 var S = load();
-function load(){
-  var st = lsGet(KEY, null);
+function cleanRules(raw){   // r1 attack #8: a backup file is untrusted; rebuild the member's rule changes field by field
+  var out = {}; if(!raw || typeof raw !== 'object') return out;
+  Object.keys(raw).forEach(function(id){
+    if(!CLUB_BY[id]) return; var x = raw[id], y = {}; if(!x || typeof x !== 'object') return;
+    if(x.from === 'spawn' || x.from === 'hatch' || x.from === 'free') y.from = x.from;
+    if(x.days !== undefined && isFinite(BAP.num(x.days))) y.days = String(Math.max(0, Math.floor(BAP.num(x.days))));
+    if(x.minFry !== undefined && isFinite(BAP.num(x.minFry))) y.minFry = String(Math.max(0, Math.floor(BAP.num(x.minFry))));
+    if(typeof x.form === 'string' && /^https:\/\/[^\s"'<>]+$/.test(x.form)) y.form = x.form.slice(0, 500);
+    if(Array.isArray(x.classes)) y.classes = x.classes.slice(0, 40).filter(function(q){ return q && typeof q === 'object'; }).map(function(q, i){
+      var pts = BAP.num(q.pts); return {k: String(q.k || 'c' + i).replace(/[^A-Za-z0-9]/g, '').slice(0, 16) || 'c' + i, name: String(q.name || '').slice(0, 80), pts: isFinite(pts) ? pts : 0, eg: String(q.eg || '').slice(0, 200), minFry: isFinite(BAP.num(q.minFry)) ? BAP.num(q.minFry) : undefined, award: q.award === 'culture' ? 'culture' : undefined}; });
+    if(Array.isArray(x.levels)) y.levels = x.levels.slice(0, 40).filter(function(q){ return q && typeof q === 'object'; }).map(function(q){ var pts = BAP.num(q.pts); return {name: String(q.name || '').slice(0, 80), pts: isFinite(pts) ? pts : 0}; });
+    out[id] = y;
+  });
+  return out;
+}
+function load(from){
+  var st = from === undefined ? lsGet(KEY, null) : from;
   if(!st || st.v !== 1 || !Array.isArray(st.spawns)) return example();
   st.spawns = st.spawns.filter(function(s){ return s && typeof s.id === 'string' && /^[A-Za-z0-9]{1,24}$/.test(s.id); }).slice(0, MAX_N);
   st.spawns.forEach(function(s){ TEXT_KEYS.forEach(function(k){ s[k] = String(s[k] == null ? '' : s[k]).slice(0, 2000); }); if(['open','submitted','approved','lost'].indexOf(s.state) < 0) s.state = 'open'; s.ex = !!s.ex; });
   if(typeof st.club !== 'string' || (st.club && !CLUB_BY[st.club])) st.club = '';
-  if(!st.rules || typeof st.rules !== 'object') st.rules = {};
+  st.rules = cleanRules(st.rules); st.open = typeof st.open === 'string' ? st.open : '';
   if(!st.me || typeof st.me !== 'object') st.me = {};
   ['name','num','email','phone','club'].forEach(function(k){ st.me[k] = String(st.me[k] == null ? '' : st.me[k]).slice(0, 200); });
   return st;
 }
 var UNSAVED = false;
-function save(){ UNSAVED = !lsSet(KEY, S); }
+function save(){ var was = UNSAVED; UNSAVED = !lsSet(KEY, S); if(UNSAVED !== was) renderUnsaved(); }
+function renderUnsaved(){ var b = $('unsaved'); if(b) b.hidden = !UNSAVED; }
 var PRO = lsGet(PROKEY, null);
 function isPro(){ return !!(PRO && (PRO.email || PRO.gift)); }
 function hasExample(){ return S.spawns.some(function(s){ return s.ex; }); }
@@ -1476,15 +1576,24 @@ function renderClub(){
 function renderMeter(){
   var c = club(), t = BAP.totals(S.spawns.filter(function(s){ return !s.ex || !realCount(); }), c, TODAY), n = t.now, all = t.approved + t.pending + t.ready;
   var nextPts = n.next ? n.next.pts : Math.max(all, 1), w = function(x){ return Math.max(0, Math.min(100, x / Math.max(nextPts, all, 1) * 100)) + '%'; };
-  var h = '<div class="row" style="justify-content:space-between;align-items:flex-end"><div><span class="big">' + t.approved + '</span> points given'
+  var h = '<div class="row" style="justify-content:space-between;align-items:flex-end"><div><span class="big">' + esc(t.approved) + '</span> points given'
     + (n.level ? ' · <span class="lvl">' + esc(n.level.name) + '</span>' : '') + '</div>'
-    + '<div>' + (n.next ? '<b>' + n.gap + '</b> to ' + esc(n.next.name) + ' (' + n.next.pts + ')' : c.levels.length ? 'Top level on this ladder' : (S.club ? 'Add your club\'s levels to see the next one' : 'Pick your club to see its levels')) + '</div></div>'
+    + '<div>' + (n.next ? '<b>' + esc(n.gap) + '</b> to ' + esc(n.next.name) + ' (' + esc(n.next.pts) + ')' : c.levels.length ? 'Top level on this ladder' : (S.club ? 'Add your club\'s levels to see the next one' : 'Pick your club to see its levels')) + '</div></div>'
     + '<div class="bar" role="img" aria-label="' + t.approved + ' points given, ' + t.pending + ' waiting on the club, ' + t.ready + ' ready to report"><i class="a" style="width:' + w(t.approved) + '"></i><i class="p" style="width:' + w(t.pending) + '"></i><i class="r" style="width:' + w(t.ready) + '"></i></div>'
     + '<div class="legend"><span style="--c:var(--ok)">Given: ' + t.approved + '</span><span style="--c:#6b8fc9">Waiting on the club: ' + t.pending + '</span><span style="--c:var(--fry)">Ready to report: ' + t.ready + '</span>'
     + (t.ifAll.next && (t.pending + t.ready) ? '<span style="--c:transparent">If all go through: ' + all + (t.ifAll.level ? ', ' + esc(t.ifAll.level.name) : '') + '</span>' : '')
-    + (t.unknown ? '<span style="--c:var(--due)">' + t.unknown + ' without points (pick a class)</span>' : '') + '</div>';
+    + (t.unknown ? '<span style="--c:var(--due)">' + t.unknown + ' without points (pick a class)</span>' : '')
+    + (t.culture ? '<span style="--c:var(--ok)">Culture Award: ' + esc(t.culture) + '</span>' : '') + '</div>'
+    + (c.levelNote && S.club ? '<p style="margin-top:6px">' + esc(c.levelNote) + '</p>' : '');
   if(hasExample() && !realCount()) h += '<p style="margin-top:6px">The two tags below are examples. Log your own spawn and they go away.</p>';
   $('meter').innerHTML = h;
+}
+function notifyDate(sp, c){ return c.notify && BAP.isISO(sp.free) ? BAP.addDays(sp.free, c.notify.days) : ''; }
+function gcalUrl(sp, c){
+  var cd = BAP.countDate(sp, c); if(!cd) return '';
+  var d = cd.replace(/-/g, ''), d2 = BAP.addDays(cd, 1).replace(/-/g, '');
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('BAP count day: ' + (sp.common || sp.sci || 'spawn')) + '&dates=' + d + '/' + d2
+    + '&details=' + encodeURIComponent('Count the fry and build the report: https://samsbench.com/bap-log/');
 }
 function dots(sp, c){
   var cd = BAP.countDate(sp, c), z = BAP.dayZero(sp, c), r = BAP.ruleFor(sp, c);
@@ -1501,19 +1610,22 @@ function tagHTML(sp, c, t, full){
   if(st === 'waiting') line = 'Add ' + ({free:'the day the fry swam free', hatch:'the day the fry hatched or were born', spawn:'the spawn date'})[r.from] + ' to get the count day.';
   else if(st === 'growing') line = 'Day ' + (r.days - left) + ' of ' + r.days + ' · count on <b>' + fmtDate(cd) + '</b> (' + left + (left === 1 ? ' day' : ' days') + ')';
   else if(st === 'due') line = '<b>Count day' + (left < 0 ? ' was ' + fmtDate(cd) : ' is today') + '.</b> Count the fry' + (r.minFry ? ' (at least ' + r.minFry + ')' : '') + ' and type the number in.';
-  else if(st === 'ready') line = sp.fry + ' fry counted. Build the report and send it.';
-  else if(st === 'short') line = sp.fry + ' fry counted; the club asks for ' + r.minFry + '. Ask your chair, or log a new spawn.';
+  else if(st === 'ready') line = esc(sp.fry) + ' fry counted. Build the report and send it.';
+  else if(st === 'short') line = esc(sp.fry) + ' fry counted; the club asks for ' + esc(r.minFry) + '. If your chair accepts fewer for this fish, put that number under "Fry needed for this species".';
   else if(st === 'submitted') line = 'Sent' + (sp.sentOn ? ' ' + fmtDate(sp.sentOn, true) : '') + '. Mark it when the points show up.';
   else if(st === 'approved') line = 'Points given' + (sp.okOn ? ' ' + fmtDate(sp.okOn, true) : '') + '.';
   else line = 'Marked lost.';
-  var h = '<div class="th">' + (isFinite(p) ? '<span class="pts">' + p + ' pts</span>' : '')
+  var nt = notifyDate(sp, c);
+  if(nt && sp.state === 'open') line += '<br><b>' + esc(c.notify.what) + ' by ' + fmtDate(nt) + '</b> (' + c.notify.days + ' days after the fry swim free).';
+  if(r.byMethod && st !== 'approved' && st !== 'lost') line += '<br>' + esc(sp.method) + ': your club counts from ' + FROM_TXT[r.from] + '.';
+  var h = '<div class="th">' + (isFinite(p) ? '<span class="pts">' + esc(p) + ' pts</span>' : '')
     + '<span class="chip st-' + st + '">' + LABEL[st] + '</span>' + (sp.ex ? ' <span class="chip st-growing">Example</span>' : '')
     + '<h3 style="margin-top:6px">' + esc(title) + '</h3>' + (sub ? '<div class="sci">' + esc(sub) + (sp.variant ? ' · ' + esc(sp.variant) : '') + '</div>' : (sp.variant ? '<div>' + esc(sp.variant) + '</div>' : ''))
     + (t.dupes[sp.id] ? '<p class="dupe">Same species as another tag: your club gives points once per species.</p>' : '')
     + dots(sp, c) + '<p class="daysTxt">' + line + '</p><div class="acts">';
   if(st === 'due' || st === 'short') h += '<button class="btn small" data-act="count">Enter fry count</button>';
-  if(st === 'ready' || st === 'submitted' || st === 'approved') h += '<button class="btn small' + (st === 'ready' ? '' : ' plain') + '" data-act="report">' + (st === 'ready' ? 'Build the report' : 'See the report') + '</button>';
-  if(cd && (st === 'growing' || st === 'waiting' || st === 'due')) h += '<button class="btn small plain" data-act="ics">Add count day to calendar</button>';
+  if(st === 'ready' || st === 'short' || st === 'submitted' || st === 'approved') h += '<button class="btn small' + (st === 'ready' ? '' : ' plain') + '" data-act="report">' + (st === 'ready' || st === 'short' ? 'Build the report' : 'See the report') + '</button>';
+  if(cd && (st === 'growing' || st === 'waiting' || st === 'due')) h += '<button class="btn small plain" data-act="ics">Add count day to calendar</button><a class="btn small plain" data-act="gcal" target="_blank" rel="noopener" href="' + esc(gcalUrl(sp, c)) + '">Google Calendar</a>';
   h += '<button class="btn small plain" data-act="edit" aria-expanded="' + (S.open === sp.id) + '">' + (S.open === sp.id ? 'Close' : 'Edit') + '</button></div></div>';
   if(!full) return h;
   return '<article class="tagc' + (sp.ex ? ' ex' : '') + '" data-id="' + sp.id + '">' + h + (S.open === sp.id ? editorHTML(sp, c) : '') + '</article>';
@@ -1536,13 +1648,15 @@ function editorHTML(sp, c){
     + f(sp, 'free', 'Fry free-swimming', {type:'date', hint: c.from === 'free' ? 'Your club counts from this day.' : ''})
     + (c.classes.length ? f(sp, 'cls', 'Class', {select: cls, hint: 'Your club\'s list says which class a fish is in.'}) : f(sp, 'pts', 'Points', {num:true, hint: 'Your club gives points from its species list.'}))
     + f(sp, 'fry', 'Fry alive at count', {num:true, hint: r.minFry ? 'Club minimum: ' + r.minFry : ''})
-    + f(sp, 'witness', 'Witness', {ph:'Name of the member who saw them'}) + f(sp, 'state', 'Where it stands', {select: states})
-    + '<details class="more"' + (sp.method || sp.tank ? ' open' : '') + '><summary>Tank and spawning details for the form</summary><div class="in">'
-    + f(sp, 'variant', 'Color form / variety') + f(sp, 'method', 'Spawning method', {list:'methods'})
+    + f(sp, 'method', 'Spawning method', {list:'methods', hint: c.fromBy ? 'Your club starts mouthbrooders' + (c.fromBy.livebearer ? ' and livebearers' : '') + ' on a different day.' : ''}) + f(sp, 'countedOn', 'Date counted', {type:'date'}) + f(sp, 'witness', 'Witness', {ph:'Name of the member who saw them'}) + f(sp, 'state', 'Where it stands', {select: states})
+    + '<details class="more"' + (sp.tank ? ' open' : '') + '><summary>Tank and spawning details for the form</summary><div class="in">'
+    + f(sp, 'variant', 'Color form / variety')
+    + f(sp, 'firstClub', 'First spawn of this species in the club?', {ph:'Yes / No / Don\'t know'}) + f(sp, 'cares', 'CARES species?', {ph:'Yes / No'})
     + f(sp, 'eggs', 'Eggs / fry at first (approx.)', {num:true}) + f(sp, 'tank', 'Tank size', {ph:'20 gal long'})
     + f(sp, 'temp', 'Temperature', {ph:'76°F'}) + f(sp, 'ph', 'pH') + f(sp, 'hard', 'Hardness (GH/KH or TDS)') + f(sp, 'water', 'Water changes', {ph:'30% weekly'})
     + f(sp, 'setup', 'Tank setup / spawning site', {w:true}) + f(sp, 'parentFood', 'Food for parents') + f(sp, 'fryFood', 'First food for fry')
-    + f(sp, 'source', 'Where the parents came from') + f(sp, 'sentOn', 'Date sent to club', {type:'date'}) + f(sp, 'okOn', 'Date points given', {type:'date'})
+    + f(sp, 'substrate', 'Substrate') + f(sp, 'filter', 'Filtration') + f(sp, 'light', 'Lighting') + f(sp, 'tankmates', 'Tank mates')
+    + f(sp, 'source', 'Parents: wild, tank raised, where from') + f(sp, 'sentOn', 'Date sent to club', {type:'date'}) + f(sp, 'okOn', 'Date points given', {type:'date'})
     + (c.classes.length ? f(sp, 'pts', 'Points (if your chair set a different number)', {num:true}) : '') + f(sp, 'bonus', 'Bonus points (first in club, article, CARES…)', {num:true}) + f(sp, 'days', 'Days for this species (if different)', {num:true, hint:'Club rule: ' + c.days})
     + f(sp, 'minFry', 'Fry needed for this species (if different)', {num:true}) + f(sp, 'notes', 'Notes', {area:true, w:true})
     + '</div></details><div class="row" style="grid-column:1/-1"><button class="btn plain small" data-act="del">Delete this tag</button></div></div>';
@@ -1563,7 +1677,8 @@ function renderRack(){
 /* while someone types in a tag's editor, redraw only its head (status, dots, buttons): redrawing the editor would swap out the field they just tapped */
 function renderHead(card, sp){
   var c = club(), t = BAP.totals(S.spawns, c, TODAY), th = card.querySelector('.th');
-  if(th) th.outerHTML = tagHTML(sp, c, t, false);
+  var html = tagHTML(sp, c, t, false);
+  if(th && th.outerHTML !== html) th.outerHTML = html;   // unchanged head: leave the buttons alone (r1 attack #1)
   renderMeter(); renderToday();
 }
 function renderToday(){
@@ -1600,7 +1715,7 @@ function renderReport(){
   $('btnMarkSent').hidden = sp.state !== 'open';
 }
 function openReport(id){
-  REP = id; $('report').hidden = false; renderReport();
+  $('printArea').innerHTML = ''; REP = id; $('report').hidden = false; renderReport();
   var sp = repSpawn(); if(sp && !sp.ex) track('report-open');
   $('report').scrollIntoView({behavior:'smooth', block:'start'});
 }
@@ -1712,20 +1827,39 @@ $('rack').addEventListener('click', function(e){
 function onSpawnInput(e){
   var el = e.target, k = el.getAttribute('data-k'); if(!k) return;
   var card = el.closest('[data-id]'), sp = card && byId(card.getAttribute('data-id')); if(!sp) return;
-  var was = sp[k]; sp[k] = String(el.value).slice(0, 2000);
-  var wasEx = sp.ex;
-  if(sp.ex){ sp.ex = false; S.spawns = S.spawns.filter(function(x){ return !x.ex || x.id === sp.id; }); track('example-clear'); }   // typing into an example makes it yours
-  if(k === 'state'){ if(sp.state === 'submitted' && !sp.sentOn) sp.sentOn = TODAY; if(sp.state === 'approved'){ if(!sp.okOn) sp.okOn = TODAY; track('approved'); } if(sp.state === 'submitted') track('marked-sent'); if(sp.state === 'lost') track('lost'); }
-  if(k === 'fry' && sp.fry && !was) track('counted');
+  var v = String(el.value).slice(0, 2000);
+  if(sp[k] === v) return;   // the change event after typing (or a select's second event): nothing new, so don't redraw under a pending click (r1 attack #1)
+  if(sp.ex){   // typing into an example starts a real spawn with just what was typed; the examples go (r1 attack #6)
+    var fresh = blankSpawn(); fresh[k] = v; if(k !== 'spawned' && k !== 'state') fresh.spawned = TODAY;
+    S.spawns = S.spawns.filter(function(x){ return !x.ex; }); S.spawns.push(fresh); S.open = fresh.id; save(); started(); track('example-clear'); track('spawn-added');
+    var fid = el.id.replace(sp.id, fresh.id); renderAll(); var back = $(fid); if(back){ back.focus(); try{ var L = back.value.length; back.setSelectionRange(L, L); }catch(x){} }
+    return;
+  }
+  sp[k] = v;
+  if(k === 'state'){
+    if(sp.state === 'submitted' && !sp.sentOn) sp.sentOn = TODAY;
+    if(sp.state === 'approved' && !sp.okOn) sp.okOn = TODAY;
+    if(sp.state === 'submitted' || sp.state === 'approved' || sp.state === 'lost') trackOnce(({submitted:'marked-sent', approved:'approved', lost:'lost'})[sp.state] + '|' + sp.id);
+  }
+  if(k === 'fry' && sp.fry && !sp.countedOn) sp.countedOn = TODAY;
+  if(k === 'fry'){ var st = BAP.status(sp, club(), TODAY); if(st === 'ready' || st === 'short') trackOnce('counted|' + sp.id); }   // once per spawn, and only once count day is here (r1 #13)
   started(); save();
-  if(wasEx){ var fid = el.id; renderAll(); var back = $(fid); if(back){ back.focus(); try{ var L = back.value.length; back.setSelectionRange(L, L); }catch(x){} } return; }   // the other example tag goes: one full redraw
   renderHead(card, sp);
   if(REP === sp.id) renderReport();
 }
 $('rack').addEventListener('input', onSpawnInput);
 $('rack').addEventListener('change', onSpawnInput);
 
-$('club').addEventListener('change', function(){ S.club = this.value; save(); started(); track('club-set'); track('club-' + (S.club || 'none')); renderAll(); });
+$('club').addEventListener('change', function(){
+  var before = club(); S.club = this.value; var after = club(), lost = 0;
+  S.spawns.forEach(function(sp){   // keep each spawn's class: same key, else same name, else the one class with the same points (r1 attack #14)
+    if(!sp.cls || BAP.classOf(sp, after)) return;
+    var old = BAP.classOf(sp, before), m = old && (after.classes.filter(function(q){ return q.name.toLowerCase() === old.name.toLowerCase(); })[0] || (function(){ var s = after.classes.filter(function(q){ return q.pts === old.pts; }); return s.length === 1 ? s[0] : null; })());
+    if(m) sp.cls = m.k; else { sp.cls = ''; if(!sp.ex) lost++; }
+  });
+  save(); started(); track('club-set'); track('club-' + (S.club || 'none')); renderAll();
+  if(lost) say(lost + (lost === 1 ? ' spawn needs its' : ' spawns need their') + ' class picked again under your club\'s list.');
+});
 $('btnRules').addEventListener('click', function(){ var s = $('rulesSec'); s.hidden = !s.hidden; this.setAttribute('aria-expanded', String(!s.hidden)); renderRules(); if(!s.hidden) s.scrollIntoView({behavior:'smooth'}); });
 $('btnRulesClose').addEventListener('click', function(){ $('rulesSec').hidden = true; $('btnRules').setAttribute('aria-expanded', 'false'); $('btnRules').focus(); });
 function myRules(){ var c = club(), id = (CLUB_BY[S.club] || CLUB_BY['custom']).id; if(!S.rules[id]) S.rules[id] = {}; return {r: S.rules[id], c: c}; }
@@ -1752,14 +1886,14 @@ $('repTable').addEventListener('click', function(e){
 $('btnCopyAll').addEventListener('click', function(){ var sp = repSpawn(); if(!sp) return; copyText(BAP.reportText(sp, club(), S.me, TODAY)).then(function(){ say('Report copied. Paste it into an email or the form.'); reportOut('copy-all'); }, function(){ say('Couldn\'t copy: select the text and copy it by hand.'); }); });
 $('btnPrint').addEventListener('click', printReport);
 $('formLink').addEventListener('click', function(){ var sp = repSpawn(); if(sp && !sp.ex) track('form-link'); });
-$('btnMarkSent').addEventListener('click', function(){ var sp = repSpawn(); if(!sp) return; if(sp.ex){ say('That\'s an example. Log your own spawn first.'); return; } sp.state = 'submitted'; sp.sentOn = sp.sentOn || TODAY; save(); track('marked-sent'); renderAll(); say('Marked as sent. Its points show as waiting on the club.'); });
+$('btnMarkSent').addEventListener('click', function(){ var sp = repSpawn(); if(!sp) return; if(sp.ex){ say('That\'s an example. Log your own spawn first.'); return; } sp.state = 'submitted'; sp.sentOn = sp.sentOn || TODAY; save(); trackOnce('marked-sent|' + sp.id); renderAll(); say('Marked as sent. Its points show as waiting on the club.'); });
 $('btnShare').addEventListener('click', function(){ copyText(shareLink()).then(function(){ say('Link copied.'); track('share-copy'); }, function(){ say(shareLink()); }); });
 $('btnUnlock').addEventListener('click', unlock);
 $('proKey').addEventListener('keydown', function(e){ if(e.key === 'Enter') unlock(); });
 $('buyLink').addEventListener('click', function(e){ buyClick(e, this); });
 $('buyLink').addEventListener('auxclick', function(e){ if(e.button === 1) track('buy-click'); });
 $('btnBackup').addEventListener('click', function(){
-  if(!isPro()){ proGate('The backup file'); return; }
+  if(!isPro() && !UNSAVED){ proGate('The backup file'); return; }   // when this browser can't save, the file is the only copy: never behind Pro
   downloadFile('bap-log-backup-' + TODAY + '.json', 'application/json', JSON.stringify(S, null, 1)); track('backup');
 });
 $('restoreFile').addEventListener('change', function(){
@@ -1769,14 +1903,19 @@ $('restoreFile').addEventListener('change', function(){
     var st = null; try{ st = JSON.parse(rd.result); }catch(e){}
     if(!st || st.v !== 1 || !Array.isArray(st.spawns)){ say('That file isn\'t a BAP Log backup.'); return; }
     if(!confirm('Replace what\'s on this device with the ' + st.spawns.length + ' spawns in this file?')) return;
-    lsSet(KEY, st); S = load(); REP = ''; $('report').hidden = true; renderAll(); track('restore'); say('Backup opened.');
+    S = load(JSON.parse(JSON.stringify(st))); save(); REP = ''; $('report').hidden = true; renderAll(); track('restore'); say('Backup opened.');
   };
   rd.readAsText(file);
 });
+window.addEventListener('beforeprint', function(){ if(!$('printArea').innerHTML) document.body.classList.add('plainprint'); });
+window.addEventListener('afterprint', function(){ document.body.classList.remove('plainprint'); });
+function newDay(){ var d = isoToday(); if(d !== TODAY){ TODAY = d; renderAll(); } }
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) newDay(); });
+window.addEventListener('focus', newDay); window.addEventListener('pageshow', newDay); setInterval(newDay, 60000);
 window.addEventListener('storage', function(e){ if(e.key === KEY){ S = load(); renderAll(); } else if(e.key === PROKEY){ PRO = lsGet(PROKEY, null); renderPro(); } });
 
 renderAll();
-if(UNSAVED || lsGet(KEY, 'x') === 'x'){ /* nothing stored yet: examples on screen, saved on first change */ }
+(function(){ try{ localStorage.setItem('bap.probe', '1'); localStorage.removeItem('bap.probe'); }catch(e){ UNSAVED = true; } renderUnsaved(); })();
 var scrolled = false; window.addEventListener('scroll', function(){ if(window.scrollY > 200) scrolled = true; }, {passive:true});
 try{ var seenPro = false, proT = 0; new IntersectionObserver(function(es){ es.forEach(function(x){
   clearTimeout(proT);
@@ -1790,7 +1929,7 @@ if(GC_CODE && !(function(){ try{ return localStorage.getItem('skipgc') === 't'; 
   if(VIA_EV) track('via-' + VIA_EV);
   if(UNSHARE) track('unshare-' + UNSHARE);
   if(af) track('aff-' + af);
-  if(q.get('bought') === '1' && !isPro()) setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400);
+  if(q.get('bought') === '1' && !isPro()){ track('bought-return'); setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400); }
   if(via.indexOf('selftest') === 0 && q.get('fire') === 'all') ALL_EV.forEach(function(n){ track(n); });   // live check only: every event once, each as <event>.selftest*
 })();
 /* ---------- paid pass-on links (11-30; the same block in 15 tools, only its last line differs) ----------

@@ -230,7 +230,7 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
       <div class="f"><label for="rForm">Link to the club's BAP form (optional)</label><input id="rForm" type="url" placeholder="https://"></div>
     </div>
     <h3 style="margin-top:14px;font-size:18px">Classes and points</h3>
-    <table><thead><tr><th>Class</th><th>Points</th><th>Fish in it (your note)</th></tr></thead><tbody id="rClasses"></tbody></table>
+    <table><thead><tr><th>Class</th><th>Points</th><th>Fewest fry</th><th>Fish in it (your note)</th></tr></thead><tbody id="rClasses"></tbody></table>
     <div class="row" style="margin-top:6px"><button class="btn plain small" id="btnAddClass">+ Class</button></div>
     <h3 style="margin-top:14px;font-size:18px">Award levels</h3>
     <table><thead><tr><th>Level</th><th>Points</th></tr></thead><tbody id="rLevels"></tbody></table>
@@ -288,11 +288,11 @@ var BAP = (function(){
   var FROMS = ['spawn', 'hatch', 'free'];
   /* club.fromBy: some clubs start the clock differently by spawning method (PVAS: livebearers at birth, mouthbrooders at the release
      of free-swimming fry). The method text the member picked decides. */
-  function methodKind(sp){ var m = String(sp.method || '').toLowerCase(); return /mouth ?brood/.test(m) ? 'mouthbrooder' : /live ?bear/.test(m) ? 'livebearer' : ''; }
+  function methodKind(sp){ var m = String(sp.method || '').toLowerCase(); return /mouth[ -]?brood/.test(m) ? 'mouthbrooder' : /live[ -]?bear/.test(m) ? 'livebearer' : ''; }
   function ruleFor(sp, club){
     var d = int0(sp.days), m = int0(sp.minFry), c = classOf(sp, club), from = FROMS.indexOf(club.from) >= 0 ? club.from : 'spawn', mk = methodKind(sp);
     if(mk && club.fromBy && FROMS.indexOf(club.fromBy[mk]) >= 0) from = club.fromBy[mk];
-    var minFry = isFinite(m) && m > 0 ? m : c && c.minFry > 0 ? c.minFry : club.minFry;
+    var minFry = isFinite(m) && m > 0 ? m : c && c.minFry > 0 && !club.minFryOwn ? c.minFry : club.minFry;   // minFryOwn: the member typed the club minimum themselves (r2 N3)
     return {from: from, days: String(sp.days == null ? '' : sp.days).trim() !== '' && isFinite(d) ? d : (club.days >= 0 ? club.days : 60), minFry: minFry, byMethod: !!(mk && club.fromBy && club.fromBy[mk])};
   }
   function dayZero(sp, club){ var r = ruleFor(sp, club); var z = r.from === 'free' ? sp.free : r.from === 'hatch' ? sp.hatched : sp.spawned; return isISO(z) ? z : ''; }
@@ -316,6 +316,14 @@ var BAP = (function(){
     if(diffDays(today, cd) > 0) return 'growing';
     if(isFinite(f)){ if(!r.minFry || f >= r.minFry) return 'ready'; return 'short'; }
     return 'due';
+  }
+  /* an early deadline some clubs set (PVAS: email within 10 days of free-swimming; CAS: witness within 10 days, Class D within 40 hours).
+     club.notify = {days, from:'free'|'spawn', what, byClass:{k: {...}}}; livebearers have no free-swimming day of their own: use birth. */
+  function notifyDue(sp, club){
+    var n = club.notify; if(!n) return null; var c = classOf(sp, club); if(n.only && !(c && n.only.indexOf(c.k) >= 0)) return null; if(c && n.byClass && n.byClass[c.k]) n = Object.assign({}, n, n.byClass[c.k]);
+    var z = n.from === 'spawn' ? sp.spawned : (isISO(sp.free) ? sp.free : methodKind(sp) === 'livebearer' ? sp.hatched : '');
+    if(!isISO(z)) return {what: n.what, days: n.days, hours: n.hours, date: '', from: n.from};
+    return {what: n.what, days: n.days, hours: n.hours, date: addDays(z, n.hours ? Math.floor(n.hours / 24) : n.days), from: n.from};
   }
   function daysLeft(sp, club, today){ var cd = countDate(sp, club); return cd ? diffDays(today, cd) : null; }
 
@@ -341,7 +349,7 @@ var BAP = (function(){
   /* species key for "points only once per species / color form" */
   function speciesKey(sp, club){ return (String(sp.sci || sp.common || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + '|' + (club && club.variants === false ? '' : String(sp.variant || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim())); }
   function totals(spawns, club, today){
-    var t = {approved: 0, pending: 0, ready: 0, unknown: 0, species: 0, culture: 0, dupes: {}}, best = {}, RANK = {approved: 5, submitted: 4, ready: 3, short: 2, due: 2, growing: 1, waiting: 1};
+    var t = {approved: 0, pending: 0, ready: 0, unknown: 0, species: 0, awards: {}, dupes: {}}, best = {}, RANK = {approved: 5, submitted: 4, ready: 3, short: 2, due: 2, growing: 1, waiting: 1};
     /* points once per species: the spawn that got furthest (approved > sent > ready > the rest; first logged on a tie) is the one that counts */
     if(club.once) spawns.forEach(function(sp){
       var st = status(sp, club, today), k = speciesKey(sp, club);
@@ -352,7 +360,7 @@ var BAP = (function(){
       var st = status(sp, club, today), p = points(sp, club), k = speciesKey(sp, club), c = classOf(sp, club);
       if(st === 'lost') return;
       if(best[k] && best[k] !== sp){ t.dupes[sp.id] = best[k].id; return; }   // a second spawn of the same species earns nothing where points are once per species
-      if(c && c.award){ if(st === 'approved' && isFinite(p)) t.culture += p; return; }   // e.g. GSAS Class F counts only toward the Culture Award
+      if(c && c.award){ if(st === 'approved' && isFinite(p)) t.awards[c.award] = (t.awards[c.award] || 0) + p; return; }   // GSAS Class F -> Culture Award, TFCB Plants -> HAP: not BAP points
       if(!isFinite(p)){ if(st === 'approved' || st === 'submitted' || st === 'ready') t.unknown++; return; }
       if(st === 'approved'){ t.approved += p; t.species++; }
       else if(st === 'submitted') t.pending += p;
@@ -411,7 +419,7 @@ var BAP = (function(){
     return lines.map(fold).join('\r\n') + '\r\n';
   }
 
-  return {methodKind: methodKind, isISO: isISO, addDays: addDays, diffDays: diffDays, num: num, ruleFor: ruleFor, dayZero: dayZero, countDate: countDate,
+  return {notifyDue: notifyDue, methodKind: methodKind, isISO: isISO, addDays: addDays, diffDays: diffDays, num: num, ruleFor: ruleFor, dayZero: dayZero, countDate: countDate,
           status: status, daysLeft: daysLeft, classOf: classOf, points: points, levelAt: levelAt, speciesKey: speciesKey, totals: totals,
           SPAWN_FIELDS: SPAWN_FIELDS, reportRows: reportRows, reportText: reportText, ics: ics};
 })();
@@ -625,7 +633,12 @@ var CLUBS = [
 "notify": {
 "days": 10,
 "from": "free",
-"what": "Get the fry witnessed"
+"what": "Get the fry witnessed",
+"byClass": {
+"ClassD": {
+"hours": 40
+}
+}
 }
 },
 {
@@ -694,7 +707,15 @@ var CLUBS = [
 ],
 "every": null,
 "variants": false,
-"levelNote": "Some levels also ask for a number of species or classes; the bar counts points only."
+"levelNote": "Some levels also ask for a number of species or classes; the bar counts points only.",
+"notify": {
+"days": 14,
+"from": "spawn",
+"what": "Tell the BAP committee",
+"only": [
+"ClassD"
+]
+}
 },
 {
 "id": "cca",
@@ -1334,9 +1355,10 @@ var CLUBS = [
 },
 {
 "k": "Plants",
-"name": "Plants",
+"name": "Plants (HAP only, not BAP)",
 "pts": 5,
-"eg": "HAP only"
+"eg": "HAP only",
+"award": "hap"
 },
 {
 "k": "Culture",
@@ -1481,7 +1503,12 @@ function drain(){
   try{ window.goatcounter.count({path: n, title: n, event: true}); }catch(e){}
   setTimeout(function(){ SENDING = false; drain(); }, 700);
 }
-function trackOnce(name){ if(HUSH || ONCE[name]) return; ONCE[name] = 1; track(name.split('|')[0]); }   // "event|spawn id": once per spawn
+function trackOnce(name){   // "event|spawn id": once per spawn, remembered with the spawn so a reload doesn't send it again (r2 N12)
+  if(HUSH || ONCE[name]) return; ONCE[name] = 1;
+  var p = name.split('|'), sp = p[1] && typeof byId === 'function' ? byId(p[1]) : null;
+  if(sp){ var ev = (sp.ev || '').split(','); if(ev.indexOf(p[0]) >= 0) return; ev.push(p[0]); sp.ev = ev.filter(Boolean).join(','); }
+  track(p[0]);
+}
 
 /* ---------- state ---------- */
 function lsGet(k, d){ try{ var t = localStorage.getItem(k); return t ? JSON.parse(t) : d; }catch(e){ return d; } }
@@ -1494,7 +1521,7 @@ var TODAY = isoToday();
 function fmtDate(iso, withYear){ if(!BAP.isISO(iso)) return ''; return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', withYear ? {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'} : {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'}); }
 
 var CLUB_BY = {}; CLUBS.forEach(function(c){ CLUB_BY[c.id] = c; });
-var TEXT_KEYS = ['sci','common','variant','cls','pts','bonus','spawned','hatched','free','days','minFry','fry','countedOn','eggs','method','tank','temp','ph','hard','water','setup',
+var TEXT_KEYS = ['ev','countedOwn','clsBy','sci','common','variant','cls','pts','bonus','spawned','hatched','free','days','minFry','fry','countedOn','eggs','method','tank','temp','ph','hard','water','setup',
                  'substrate','filter','light','tankmates','firstClub','cares','parentFood','fryFood','source','witness','notes','sentOn','okOn'];
 function blankSpawn(){ var s = {id: uid(), state: 'open', ex: false}; TEXT_KEYS.forEach(function(k){ s[k] = ''; }); s.spawned = TODAY; return s; }
 function example(){
@@ -1543,7 +1570,7 @@ function club(){
   var base = CLUB_BY[S.club] || CLUB_BY['custom'], r = S.rules[base.id] || {}, c = JSON.parse(JSON.stringify(base));
   if(r.from === 'spawn' || r.from === 'hatch' || r.from === 'free') c.from = r.from;
   if(r.days !== undefined && isFinite(BAP.num(r.days)) && BAP.num(r.days) >= 0) c.days = Math.floor(BAP.num(r.days));
-  if(r.minFry !== undefined && isFinite(BAP.num(r.minFry)) && BAP.num(r.minFry) >= 0) c.minFry = Math.floor(BAP.num(r.minFry));
+  if(r.minFry !== undefined && isFinite(BAP.num(r.minFry)) && BAP.num(r.minFry) >= 0){ c.minFry = Math.floor(BAP.num(r.minFry)); c.minFryOwn = true; }
   if(Array.isArray(r.classes)) c.classes = r.classes;
   if(Array.isArray(r.levels)){ c.levels = r.levels; c.every = null; }
   if(typeof r.form === 'string') c.form = r.form;
@@ -1555,7 +1582,8 @@ function club(){
 var FROM_TXT = {spawn:'the spawn', hatch:'the fry hatch or are born', free:'the fry swim free'};
 var LABEL = {due:'Count day', ready:'Ready to report', short:'Too few fry', growing:'Growing', waiting:'Needs a date', submitted:'Sent to club', approved:'Points given', lost:'Lost'};
 function ruleText(c){
-  var t = (c.days ? 'Count <b>' + c.days + ' days</b> after ' + FROM_TXT[c.from] : 'No waiting period') + (c.minFry ? ', at least <b>' + c.minFry + ' fry</b>' : '') + '.';
+  var mins = c.minFryOwn ? [] : c.classes.filter(function(q){ return q.minFry > 0 && q.minFry !== c.minFry; }).map(function(q){ return esc(q.name) + ': ' + esc(q.minFry); });
+  var t = (c.days ? 'Count <b>' + esc(c.days) + ' days</b> after ' + FROM_TXT[c.from] : 'No waiting period') + (c.minFry ? ', at least <b>' + esc(c.minFry) + ' fry</b>' + (mins.length ? ' (' + mins.join(', ') + ')' : '') : '') + '.';
   var L = c.levels.slice().sort(function(a, b){ return a.pts - b.pts; });
   if(L.length) t += ' First level: ' + esc(L[0].name) + ' at ' + L[0].pts + ' points.';
   if(c.changed) t += ' <b>(changed by you)</b>';
@@ -1583,12 +1611,19 @@ function renderMeter(){
     + '<div class="legend"><span style="--c:var(--ok)">Given: ' + t.approved + '</span><span style="--c:#6b8fc9">Waiting on the club: ' + t.pending + '</span><span style="--c:var(--fry)">Ready to report: ' + t.ready + '</span>'
     + (t.ifAll.next && (t.pending + t.ready) ? '<span style="--c:transparent">If all go through: ' + all + (t.ifAll.level ? ', ' + esc(t.ifAll.level.name) : '') + '</span>' : '')
     + (t.unknown ? '<span style="--c:var(--due)">' + t.unknown + ' without points (pick a class)</span>' : '')
-    + (t.culture ? '<span style="--c:var(--ok)">Culture Award: ' + esc(t.culture) + '</span>' : '') + '</div>'
+    + Object.keys(t.awards).map(function(a){ return '<span style="--c:var(--ok)">' + ({culture:'Culture Award', hap:'HAP (plants)'}[a] || esc(a)) + ': ' + esc(t.awards[a]) + '</span>'; }).join('') + '</div>'
     + (c.levelNote && S.club ? '<p style="margin-top:6px">' + esc(c.levelNote) + '</p>' : '');
   if(hasExample() && !realCount()) h += '<p style="margin-top:6px">The two tags below are examples. Log your own spawn and they go away.</p>';
   $('meter').innerHTML = h;
 }
-function notifyDate(sp, c){ return c.notify && BAP.isISO(sp.free) ? BAP.addDays(sp.free, c.notify.days) : ''; }
+function notifyLine(sp, c){
+  var n = BAP.notifyDue(sp, c); if(!n || sp.state !== 'open') return '';
+  var span = n.hours ? n.hours + ' hours' : n.days + ' days', after = n.from === 'spawn' ? 'the spawn' : 'the fry swim free';
+  if(!n.date) return '<br>' + esc(n.what) + ' within ' + span + ' after ' + after + ' (add that date to see the deadline).';
+  var left = BAP.diffDays(TODAY, n.date);
+  if(left < 0) return '<br>' + esc(n.what) + ' was due ' + fmtDate(n.date) + ' (' + span + ' after ' + after + '). If you missed it, ask your chair.';
+  return '<br><b>' + esc(n.what) + ' by ' + fmtDate(n.date) + '</b> (' + span + ' after ' + after + ').';
+}
 function gcalUrl(sp, c){
   var cd = BAP.countDate(sp, c); if(!cd) return '';
   var d = cd.replace(/-/g, ''), d2 = BAP.addDays(cd, 1).replace(/-/g, '');
@@ -1615,9 +1650,8 @@ function tagHTML(sp, c, t, full){
   else if(st === 'submitted') line = 'Sent' + (sp.sentOn ? ' ' + fmtDate(sp.sentOn, true) : '') + '. Mark it when the points show up.';
   else if(st === 'approved') line = 'Points given' + (sp.okOn ? ' ' + fmtDate(sp.okOn, true) : '') + '.';
   else line = 'Marked lost.';
-  var nt = notifyDate(sp, c);
-  if(nt && sp.state === 'open') line += '<br><b>' + esc(c.notify.what) + ' by ' + fmtDate(nt) + '</b> (' + c.notify.days + ' days after the fry swim free).';
-  if(r.byMethod && st !== 'approved' && st !== 'lost') line += '<br>' + esc(sp.method) + ': your club counts from ' + FROM_TXT[r.from] + '.';
+  if(st !== 'growing' || BAP.daysLeft(sp, c, TODAY) > 0) line += notifyLine(sp, c);
+  if(r.byMethod && st !== 'approved' && st !== 'lost') line += '<br>For ' + esc(BAP.methodKind(sp)) + 's your club counts from the day ' + ({free:'the fry swim free', hatch:'the fry are born', spawn:'of the spawn'})[r.from] + '.';
   var h = '<div class="th">' + (isFinite(p) ? '<span class="pts">' + esc(p) + ' pts</span>' : '')
     + '<span class="chip st-' + st + '">' + LABEL[st] + '</span>' + (sp.ex ? ' <span class="chip st-growing">Example</span>' : '')
     + '<h3 style="margin-top:6px">' + esc(title) + '</h3>' + (sub ? '<div class="sci">' + esc(sub) + (sp.variant ? ' · ' + esc(sp.variant) : '') + '</div>' : (sp.variant ? '<div>' + esc(sp.variant) + '</div>' : ''))
@@ -1638,18 +1672,19 @@ function f(sp, k, label, opt){
     : '<input id="' + id + '" data-k="' + k + '" type="' + type + '" value="' + v + '"' + (opt.list ? ' list="' + opt.list + '"' : '') + (opt.num ? ' inputmode="numeric"' : '') + (opt.ph ? ' placeholder="' + esc(opt.ph) + '"' : '') + '>';
   return '<div class="f' + (opt.w ? ' w' : '') + '"><label for="' + id + '">' + label + '</label>' + input + (opt.hint ? '<span class="hint">' + opt.hint + '</span>' : '') + '</div>';
 }
+var DETAIL_KEYS = ['variant','eggs','tank','temp','ph','hard','water','setup','substrate','filter','light','tankmates','parentFood','fryFood','source','sentOn','okOn','pts','bonus','days','minFry','notes'];
 function editorHTML(sp, c){
   var cls = '<option value="">Pick a class…</option>' + c.classes.map(function(x){ return '<option value="' + esc(x.k) + '"' + (sp.cls === x.k ? ' selected' : '') + '>' + esc(x.name) + ' · ' + x.pts + ' pts</option>'; }).join('');
   var states = [['open','Still raising / counting'],['submitted','Sent to the club'],['approved','Points given'],['lost','Lost']].map(function(x){ return '<option value="' + x[0] + '"' + (sp.state === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('');
   var r = BAP.ruleFor(sp, c);
   var h = '<div class="ed">'
     + f(sp, 'common', 'Common name', {ph:'Bronze cory'}) + f(sp, 'sci', 'Scientific name', {ph:'Corydoras aeneus'})
-    + f(sp, 'spawned', 'Spawn date', {type:'date', hint: c.from === 'spawn' ? 'Your club counts from this day.' : ''}) + f(sp, 'hatched', 'Fry hatched / born', {type:'date', hint: c.from === 'hatch' ? 'Your club counts from this day.' : ''})
-    + f(sp, 'free', 'Fry free-swimming', {type:'date', hint: c.from === 'free' ? 'Your club counts from this day.' : ''})
+    + f(sp, 'spawned', 'Spawn date', {type:'date', hint: r.from === 'spawn' ? 'Your club counts from this day.' : ''}) + f(sp, 'hatched', 'Fry hatched / born', {type:'date', hint: r.from === 'hatch' ? 'Your club counts from this day.' : ''})
+    + f(sp, 'free', 'Fry free-swimming', {type:'date', hint: r.from === 'free' ? 'Your club counts from this day.' : ''})
     + (c.classes.length ? f(sp, 'cls', 'Class', {select: cls, hint: 'Your club\'s list says which class a fish is in.'}) : f(sp, 'pts', 'Points', {num:true, hint: 'Your club gives points from its species list.'}))
     + f(sp, 'fry', 'Fry alive at count', {num:true, hint: r.minFry ? 'Club minimum: ' + r.minFry : ''})
     + f(sp, 'method', 'Spawning method', {list:'methods', hint: c.fromBy ? 'Your club starts mouthbrooders' + (c.fromBy.livebearer ? ' and livebearers' : '') + ' on a different day.' : ''}) + f(sp, 'countedOn', 'Date counted', {type:'date'}) + f(sp, 'witness', 'Witness', {ph:'Name of the member who saw them'}) + f(sp, 'state', 'Where it stands', {select: states})
-    + '<details class="more"' + (sp.tank ? ' open' : '') + '><summary>Tank and spawning details for the form</summary><div class="in">'
+    + '<details class="more"' + (DETAIL_KEYS.some(function(k){ return sp[k]; }) || S.more === sp.id ? ' open' : '') + '><summary>Tank and spawning details for the form</summary><div class="in">'
     + f(sp, 'variant', 'Color form / variety')
     + f(sp, 'firstClub', 'First spawn of this species in the club?', {ph:'Yes / No / Don\'t know'}) + f(sp, 'cares', 'CARES species?', {ph:'Yes / No'})
     + f(sp, 'eggs', 'Eggs / fry at first (approx.)', {num:true}) + f(sp, 'tank', 'Tank size', {ph:'20 gal long'})
@@ -1675,10 +1710,13 @@ function renderRack(){
   renderToday();
 }
 /* while someone types in a tag's editor, redraw only its head (status, dots, buttons): redrawing the editor would swap out the field they just tapped */
-function renderHead(card, sp){
-  var c = club(), t = BAP.totals(S.spawns, c, TODAY), th = card.querySelector('.th');
-  var html = tagHTML(sp, c, t, false);
-  if(th && th.outerHTML !== html) th.outerHTML = html;   // unchanged head: leave the buttons alone (r1 attack #1)
+function renderHead(){   // every tag's head (dupes, points, status move together); a head is only swapped when its html changed (r1 #1, r2 N9/N10)
+  var c = club(), t = BAP.totals(S.spawns, c, TODAY);
+  Array.prototype.forEach.call(document.querySelectorAll('#rack .tagc'), function(card){
+    var sp = byId(card.getAttribute('data-id')), th = card.querySelector('.th'); if(!sp || !th) return;
+    var html = tagHTML(sp, c, t, false);
+    if(card._head !== html){ th.outerHTML = html; card._head = html; }
+  });
   renderMeter(); renderToday();
 }
 function renderToday(){
@@ -1693,8 +1731,8 @@ function renderRules(){
   $('rulesSrc').innerHTML = c.src ? 'From the club\'s own page: <a href="' + esc(c.src) + '" target="_blank" rel="noopener">' + esc(c.src.replace(/^https?:\/\//, '').slice(0, 60)) + '</a>' + (c.checked ? ' (read ' + esc(c.checked) + ')' : '') + '.' + (c.note ? ' ' + esc(c.note) : '') : 'Type your club\'s numbers in from its BAP rules.';
   ['rFrom','rDays','rMin','rForm'].forEach(function(id){ var el = $(id); if(document.activeElement === el) return; el.value = id === 'rFrom' ? c.from : id === 'rDays' ? c.days : id === 'rMin' ? c.minFry : (c.form || ''); });
   if(!$('rulesSec').contains(document.activeElement)){
-    $('rClasses').innerHTML = c.classes.map(function(x, i){ return '<tr><td><input data-cl="' + i + '" data-f="name" value="' + esc(x.name) + '" aria-label="Class name"></td><td><input data-cl="' + i + '" data-f="pts" value="' + x.pts + '" inputmode="numeric" aria-label="Points"></td><td><input data-cl="' + i + '" data-f="eg" value="' + esc(x.eg || '') + '" aria-label="Fish in this class"></td></tr>'; }).join('');
-    $('rLevels').innerHTML = c.levels.map(function(x, i){ return '<tr><td><input data-lv="' + i + '" data-f="name" value="' + esc(x.name) + '" aria-label="Level name"></td><td><input data-lv="' + i + '" data-f="pts" value="' + x.pts + '" inputmode="numeric" aria-label="Points"></td></tr>'; }).join('');
+    $('rClasses').innerHTML = c.classes.map(function(x, i){ return '<tr><td><input data-cl="' + i + '" data-f="name" value="' + esc(x.name) + '" aria-label="Class name"></td><td><input data-cl="' + i + '" data-f="pts" value="' + esc(x.pts) + '" inputmode="numeric" aria-label="Points"></td><td><input data-cl="' + i + '" data-f="minFry" value="' + esc(x.minFry == null ? '' : x.minFry) + '" inputmode="numeric" aria-label="Fewest fry for this class" placeholder="' + esc(c.minFry) + '"></td><td><input data-cl="' + i + '" data-f="eg" value="' + esc(x.eg || '') + '" aria-label="Fish in this class"></td></tr>'; }).join('');
+    $('rLevels').innerHTML = c.levels.map(function(x, i){ return '<tr><td><input data-lv="' + i + '" data-f="name" value="' + esc(x.name) + '" aria-label="Level name"></td><td><input data-lv="' + i + '" data-f="pts" value="' + esc(x.pts) + '" inputmode="numeric" aria-label="Points"></td></tr>'; }).join('');
   }
 }
 function renderAll(){ renderClub(); renderMeter(); renderRack(); renderMe(); renderRules(); renderPro(); if(REP) renderReport(); }
@@ -1752,7 +1790,7 @@ function renderPro(){
     $('proState').innerHTML = '<p class="ok">Pro is on for this browser' + (PRO.email ? ' (' + esc(PRO.email) + ')' : '') + '. Thank you.</p><p>On another device, enter the same email or code there.</p>';
   } else {
     $('proBuy').hidden = false;
-    $('proState').innerHTML = /[?&]bought=1/.test(location.search) ? '<p class="ok">Thanks for buying! Enter the email you paid with to unlock.</p>' : '';
+    $('proState').innerHTML = (/[?&]bought=1/.test(location.search) || (function(){ try{ return sessionStorage.getItem('bap.bought') === '1'; }catch(e){ return false; } })()) ? '<p class="ok">Thanks for buying! Enter the email you paid with to unlock.</p>' : '';
   }
 }
 function proGate(why){ track('pro-limit'); say(why + ' is part of Pro (' + PRICE + ' once).'); $('proSec').scrollIntoView({behavior:'smooth'}); }
@@ -1830,34 +1868,40 @@ function onSpawnInput(e){
   var v = String(el.value).slice(0, 2000);
   if(sp[k] === v) return;   // the change event after typing (or a select's second event): nothing new, so don't redraw under a pending click (r1 attack #1)
   if(sp.ex){   // typing into an example starts a real spawn with just what was typed; the examples go (r1 attack #6)
-    var fresh = blankSpawn(); fresh[k] = v; if(k !== 'spawned' && k !== 'state') fresh.spawned = TODAY;
+    var fresh = blankSpawn(); fresh[k] = v; if(k !== 'spawned' && k !== 'state') fresh.spawned = TODAY; if(DETAIL_KEYS.indexOf(k) >= 0) S.more = fresh.id;
     S.spawns = S.spawns.filter(function(x){ return !x.ex; }); S.spawns.push(fresh); S.open = fresh.id; save(); started(); track('example-clear'); track('spawn-added');
     var fid = el.id.replace(sp.id, fresh.id); renderAll(); var back = $(fid); if(back){ back.focus(); try{ var L = back.value.length; back.setSelectionRange(L, L); }catch(x){} }
     return;
   }
   sp[k] = v;
   if(k === 'state'){
-    if(sp.state === 'submitted' && !sp.sentOn) sp.sentOn = TODAY;
-    if(sp.state === 'approved' && !sp.okOn) sp.okOn = TODAY;
+    if(sp.state === 'submitted' && !sp.sentOn){ sp.sentOn = TODAY; syncField(sp, 'sentOn'); }
+    if(sp.state === 'approved' && !sp.okOn){ sp.okOn = TODAY; syncField(sp, 'okOn'); }
     if(sp.state === 'submitted' || sp.state === 'approved' || sp.state === 'lost') trackOnce(({submitted:'marked-sent', approved:'approved', lost:'lost'})[sp.state] + '|' + sp.id);
   }
-  if(k === 'fry' && sp.fry && !sp.countedOn) sp.countedOn = TODAY;
+  if(k === 'countedOn') sp.countedOwn = '1';
+  if(k === 'fry' && sp.countedOwn !== '1'){ var st0 = BAP.status(sp, club(), TODAY); sp.countedOn = sp.fry && (st0 === 'ready' || st0 === 'short') ? TODAY : ''; syncField(sp, 'countedOn'); }   // r2 N4
   if(k === 'fry'){ var st = BAP.status(sp, club(), TODAY); if(st === 'ready' || st === 'short') trackOnce('counted|' + sp.id); }   // once per spawn, and only once count day is here (r1 #13)
   started(); save();
-  renderHead(card, sp);
-  if(REP === sp.id) renderReport();
+  renderHead();
+  if(REP) renderReport();
 }
+function syncField(sp, k){ var el = $('e_' + k + '_' + sp.id); if(el && document.activeElement !== el) el.value = sp[k] || ''; }
 $('rack').addEventListener('input', onSpawnInput);
 $('rack').addEventListener('change', onSpawnInput);
 
 $('club').addEventListener('change', function(){
   var before = club(); S.club = this.value; var after = club(), lost = 0;
-  S.spawns.forEach(function(sp){   // keep each spawn's class: same key, else same name, else the one class with the same points (r1 attack #14)
+  S.spawns.forEach(function(sp){   // each club keeps the class picked under it (r2 N1); new club: same key, else same name, else the one class with the same points
+    var mem = {}; try{ mem = JSON.parse(sp.clsBy || '{}') || {}; }catch(e){}
+    if(sp.cls) mem[before.id] = sp.cls;
+    if(mem[after.id] !== undefined){ sp.cls = mem[after.id]; sp.clsBy = JSON.stringify(mem); return; }
+    sp.clsBy = JSON.stringify(mem);
     if(!sp.cls || BAP.classOf(sp, after)) return;
-    var old = BAP.classOf(sp, before), m = old && (after.classes.filter(function(q){ return q.name.toLowerCase() === old.name.toLowerCase(); })[0] || (function(){ var s = after.classes.filter(function(q){ return q.pts === old.pts; }); return s.length === 1 ? s[0] : null; })());
+    var old = BAP.classOf(sp, before), m = old && (after.classes.filter(function(q){ return q.name.toLowerCase() === old.name.toLowerCase(); })[0] || (function(){ var s = after.classes.filter(function(q){ return q.pts === old.pts && !q.award; }); return s.length === 1 ? s[0] : null; })());
     if(m) sp.cls = m.k; else { sp.cls = ''; if(!sp.ex) lost++; }
   });
-  save(); started(); track('club-set'); track('club-' + (S.club || 'none')); renderAll();
+  save(); started(); trackOnce('club-set'); trackOnce('club-' + (S.club || 'none')); renderAll();
   if(lost) say(lost + (lost === 1 ? ' spawn needs its' : ' spawns need their') + ' class picked again under your club\'s list.');
 });
 $('btnRules').addEventListener('click', function(){ var s = $('rulesSec'); s.hidden = !s.hidden; this.setAttribute('aria-expanded', String(!s.hidden)); renderRules(); if(!s.hidden) s.scrollIntoView({behavior:'smooth'}); });
@@ -1866,12 +1910,12 @@ function myRules(){ var c = club(), id = (CLUB_BY[S.club] || CLUB_BY['custom']).
 $('rulesSec').addEventListener('input', function(e){
   var el = e.target, x = myRules(), r = x.r, c = x.c;
   if(el.id === 'rFrom') r.from = el.value; else if(el.id === 'rDays') r.days = el.value; else if(el.id === 'rMin') r.minFry = el.value; else if(el.id === 'rForm') r.form = el.value.trim().slice(0, 500);
-  else if(el.hasAttribute('data-cl')){ var cl = c.classes.map(function(q){ return {k:q.k, name:q.name, pts:q.pts, eg:q.eg || ''}; }), i = +el.getAttribute('data-cl'), fk = el.getAttribute('data-f'); if(!cl[i]) return; cl[i][fk] = fk === 'pts' ? (isFinite(BAP.num(el.value)) ? BAP.num(el.value) : 0) : el.value.slice(0, 200); r.classes = cl; }
+  else if(el.hasAttribute('data-cl')){ var cl = c.classes.map(function(q){ return Object.assign({}, q); }), i = +el.getAttribute('data-cl'), fk = el.getAttribute('data-f'); if(!cl[i]) return; cl[i][fk] = fk === 'pts' || fk === 'minFry' ? (isFinite(BAP.num(el.value)) ? BAP.num(el.value) : (fk === 'pts' ? 0 : undefined)) : el.value.slice(0, 200); r.classes = cl; }
   else if(el.hasAttribute('data-lv')){ var lv = c.levels.map(function(q){ return {name:q.name, pts:q.pts}; }), j = +el.getAttribute('data-lv'), fl = el.getAttribute('data-f'); if(!lv[j]) return; lv[j][fl] = fl === 'pts' ? (isFinite(BAP.num(el.value)) ? BAP.num(el.value) : 0) : el.value.slice(0, 200); r.levels = lv; }
   else return;
-  save(); trackOnce('rules-edit'); renderClub(); renderMeter(); renderRack();
+  save(); trackOnce('rules-edit'); renderClub(); renderMeter(); renderRack(); if(REP) renderReport();
 });
-$('btnAddClass').addEventListener('click', function(){ var x = myRules(); var cl = x.c.classes.map(function(q){ return {k:q.k, name:q.name, pts:q.pts, eg:q.eg || ''}; }); cl.push({k:'c' + Date.now().toString(36), name:'New class', pts:5, eg:''}); x.r.classes = cl; save(); trackOnce('rules-edit'); renderAll(); });
+$('btnAddClass').addEventListener('click', function(){ var x = myRules(); var cl = x.c.classes.map(function(q){ return Object.assign({}, q); }); cl.push({k:'c' + Date.now().toString(36), name:'New class', pts:5, eg:''}); x.r.classes = cl; save(); trackOnce('rules-edit'); renderAll(); });
 $('btnAddLevel').addEventListener('click', function(){ var x = myRules(); var lv = x.c.levels.map(function(q){ return {name:q.name, pts:q.pts}; }); lv.push({name:'New level', pts:(lv.length ? lv[lv.length - 1].pts : 0) + 50}); x.r.levels = lv; save(); trackOnce('rules-edit'); renderAll(); });
 $('btnResetRules').addEventListener('click', function(){ var id = (CLUB_BY[S.club] || CLUB_BY['custom']).id; delete S.rules[id]; save(); renderAll(); say('Back to the published rules.'); });
 
@@ -1929,7 +1973,10 @@ if(GC_CODE && !(function(){ try{ return localStorage.getItem('skipgc') === 't'; 
   if(VIA_EV) track('via-' + VIA_EV);
   if(UNSHARE) track('unshare-' + UNSHARE);
   if(af) track('aff-' + af);
-  if(q.get('bought') === '1' && !isPro()){ track('bought-return'); setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400); }
+  if(q.get('bought') === '1'){   // read once, then off the address bar so a reload or a shared link doesn't count again (r2 N11)
+    try{ q.delete('bought'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '') + location.hash); sessionStorage.setItem('bap.bought', '1'); }catch(e){}
+    if(!isPro()){ track('bought-return'); setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400); }
+  }
   if(via.indexOf('selftest') === 0 && q.get('fire') === 'all') ALL_EV.forEach(function(n){ track(n); });   // live check only: every event once, each as <event>.selftest*
 })();
 /* ---------- paid pass-on links (11-30; the same block in 15 tools, only its last line differs) ----------

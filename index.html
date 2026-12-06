@@ -1483,7 +1483,8 @@ var FUNNEL_EV = {'tool-start':1, 'spawn-added':1, 'club-set':1, 'calendar':1, 'c
                  'pro-view':1, 'pro-limit':1, 'buy-click':1, 'bought-return':1, 'pro-unlocked':1, 'pro-gift':1, 'share-copy':1};
 var ALL_EV = ['tool-start','spawn-added','club-set','calendar','counted','report-open','report-out','marked-sent','pro-view','pro-limit','buy-click','bought-return',
               'pro-unlocked','pro-gift','share-copy','copy-all','copy-field','print-report','form-link','approved','rules-edit','details-set',
-              'example-clear','pro-notfound','backup','restore','lost'];
+              'example-clear','pro-notfound','backup','restore','lost',
+              'u-start','u-result','u-export','u-wall','u-return','u-size-1','u-size-2','u-size-3-5','u-size-6-10','u-size-11-20','u-size-21-50','u-size-51+'];
 var ONCE = {}, QUEUE = [], SENDING = false, GC_READY = 0, HUSH = false;
 var SELFTEST = SRC.indexOf('selftest') === 0;   // self-tests send only "<event>.selftest*" so they never touch the real counts
 function track(name){
@@ -1509,6 +1510,27 @@ function trackOnce(name){   // "event|spawn id": once per spawn, remembered with
   if(sp){ var ev = (sp.ev || '').split(','); if(ev.indexOf(p[0]) >= 0) return; ev.push(p[0]); sp.ev = ev.filter(Boolean).join(','); }
   track(p[0]);
 }
+/* ---------- unified funnel (marketing/FUNNEL_STANDARD.md, 12-06): the same u-* names in every tool, sent on top of the events above ----------
+   u-start / u-result / u-export / u-wall / u-return: once per tab (a reload included), plus a copy tagged .mail (this tab came in on a letter
+   code or its pass-on) or .web. u-size-<tier>: the person's own spawns with a name (the free line counts spawns). The highest tier sent is kept in
+   this browser; a jump sends every tier in between, so u-size-X counts browsers that ever logged X spawns. Examples never count.
+   Self-tests send only "<event>.selftest*" (track does that). */
+var U_MAIL = (function(){ var v = ''; try{ v = (new URLSearchParams(location.search).get('via') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20); }catch(e){}
+  if(!v){ try{ v = sessionStorage.getItem('bap.src') || ''; }catch(e){} } return OWN_RE.test(v); })();
+var U_ONCE = {}, U_SIZE = -1, U_TIERS = ['1', '2', '3-5', '6-10', '11-20', '21-50', '51+'];
+function uOnce(name){ if(U_ONCE[name]) return true; U_ONCE[name] = 1; try{ var o = JSON.parse(sessionStorage.getItem('bap.u1') || '{}') || {}; if(o[name]) return true; o[name] = 1; sessionStorage.setItem('bap.u1', JSON.stringify(o)); }catch(e){} return false; }
+function trackU(name){ if(uOnce(name)) return; track(name); if(!SELFTEST) track(name + (U_MAIL ? '.mail' : '.web')); }
+function uSize(n){
+  var t = n >= 51 ? 6 : n >= 21 ? 5 : n >= 11 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : n >= 2 ? 1 : n >= 1 ? 0 : -1, had = U_SIZE;
+  try{ var k = parseInt(localStorage.getItem('bap.usize'), 10); if(k > had) had = Math.min(k, 6); }catch(e){}   // another tab may have sent it
+  if(t <= had) return;
+  U_SIZE = t; try{ localStorage.setItem('bap.usize', String(t)); }catch(e){}
+  for(var i = had + 1; i <= t; i++) trackU('u-size-' + U_TIERS[i]);
+}
+function uToday(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function uNamed(){ return S.spawns.filter(function(s){ return !s.ex && (String(s.common || '').trim() || String(s.sci || '').trim()); }).length; }
+/* the person typed into their own log (a spawn, their details) or opened a backup */
+function uEdit(){ trackU('u-start'); try{ if(!localStorage.getItem('bap.uday')) localStorage.setItem('bap.uday', uToday()); }catch(e){} uSize(uNamed()); }
 
 /* ---------- state ---------- */
 function lsGet(k, d){ try{ var t = localStorage.getItem(k); return t ? JSON.parse(t) : d; }catch(e){ return d; } }
@@ -1754,14 +1776,14 @@ function renderReport(){
 }
 function openReport(id){
   $('printArea').innerHTML = ''; REP = id; $('report').hidden = false; renderReport();
-  var sp = repSpawn(); if(sp && !sp.ex) track('report-open');
+  var sp = repSpawn(); if(sp && !sp.ex){ track('report-open'); trackU('u-result'); }   // u-result = the club report for their own spawn
   $('report').scrollIntoView({behavior:'smooth', block:'start'});
 }
 function copyText(t){
   if(navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
   return new Promise(function(ok, no){ var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy') ? ok() : no(); }catch(e){ no(e); } ta.remove(); });
 }
-function reportOut(kind){ var sp = repSpawn(); if(!sp || sp.ex) return; track(kind); trackOnce('report-out'); }
+function reportOut(kind){ var sp = repSpawn(); if(!sp || sp.ex) return; track(kind); trackOnce('report-out'); trackU('u-export'); }
 function printReport(){
   var sp = repSpawn(); if(!sp) return;
   if(!isPro() && !sp.ex){ proGate('The printed report'); return; }
@@ -1793,7 +1815,7 @@ function renderPro(){
     $('proState').innerHTML = (/[?&]bought=1/.test(location.search) || (function(){ try{ return sessionStorage.getItem('bap.bought') === '1'; }catch(e){ return false; } })()) ? '<p class="ok">Thanks for buying! Enter the email you paid with to unlock.</p>' : '';
   }
 }
-function proGate(why){ track('pro-limit'); say(why + ' is part of Pro (' + PRICE + ' once).'); $('proSec').scrollIntoView({behavior:'smooth'}); }
+function proGate(why){ track('pro-limit'); trackU('u-wall'); say(why + ' is part of Pro (' + PRICE + ' once).'); $('proSec').scrollIntoView({behavior:'smooth'}); }
 function sha256hex(s){
   return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function(buf){
     return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ('0' + b.toString(16)).slice(-2); }).join('');
@@ -1859,7 +1881,7 @@ $('rack').addEventListener('click', function(e){
   if(act === 'edit'){ S.open = S.open === sp.id ? '' : sp.id; save(); renderRack(); var el = document.querySelector('[data-id="' + sp.id + '"] [data-act="edit"]'); if(el) el.focus(); return; }
   if(act === 'count'){ S.open = sp.id; save(); renderRack(); var fe = $('e_fry_' + sp.id); if(fe){ fe.focus(); fe.scrollIntoView({block:'center'}); } return; }
   if(act === 'report'){ openReport(sp.id); return; }
-  if(act === 'ics'){ var t = BAP.ics(sp, c, new Date().toISOString()); if(!t) return; downloadFile('bap-count-day-' + slug(sp.common || sp.sci) + '.ics', 'text/calendar', t); if(!sp.ex) track('calendar'); say('Open the file to add ' + fmtDate(BAP.countDate(sp, c)) + ' to your calendar.'); return; }
+  if(act === 'ics'){ var t = BAP.ics(sp, c, new Date().toISOString()); if(!t) return; downloadFile('bap-count-day-' + slug(sp.common || sp.sci) + '.ics', 'text/calendar', t); if(!sp.ex){ track('calendar'); trackU('u-export'); } say('Open the file to add ' + fmtDate(BAP.countDate(sp, c)) + ' to your calendar.'); return; }
   if(act === 'del'){ if(!confirm('Delete "' + (sp.common || sp.sci || 'this spawn') + '"?')) return; S.spawns = S.spawns.filter(function(x){ return x.id !== sp.id; }); if(REP === sp.id){ REP = ''; $('report').hidden = true; } S.open = ''; save(); renderAll(); return; }
 });
 function onSpawnInput(e){
@@ -1869,7 +1891,7 @@ function onSpawnInput(e){
   if(sp[k] === v) return;   // the change event after typing (or a select's second event): nothing new, so don't redraw under a pending click (r1 attack #1)
   if(sp.ex){   // typing into an example starts a real spawn with just what was typed; the examples go (r1 attack #6)
     var fresh = blankSpawn(); fresh[k] = v; if(k !== 'spawned' && k !== 'state') fresh.spawned = TODAY; if(DETAIL_KEYS.indexOf(k) >= 0) S.more = fresh.id;
-    S.spawns = S.spawns.filter(function(x){ return !x.ex; }); S.spawns.push(fresh); S.open = fresh.id; save(); started(); track('example-clear'); track('spawn-added');
+    S.spawns = S.spawns.filter(function(x){ return !x.ex; }); S.spawns.push(fresh); S.open = fresh.id; save(); started(); track('example-clear'); track('spawn-added'); uEdit();
     var fid = el.id.replace(sp.id, fresh.id); renderAll(); var back = $(fid); if(back){ back.focus(); try{ var L = back.value.length; back.setSelectionRange(L, L); }catch(x){} }
     return;
   }
@@ -1882,7 +1904,7 @@ function onSpawnInput(e){
   if(k === 'countedOn') sp.countedOwn = '1';
   if(k === 'fry' && sp.countedOwn !== '1'){ var st0 = BAP.status(sp, club(), TODAY); sp.countedOn = sp.fry && (st0 === 'ready' || st0 === 'short') ? TODAY : ''; syncField(sp, 'countedOn'); }   // r2 N4
   if(k === 'fry'){ var st = BAP.status(sp, club(), TODAY); if(st === 'ready' || st === 'short') trackOnce('counted|' + sp.id); }   // once per spawn, and only once count day is here (r1 #13)
-  started(); save();
+  started(); save(); uEdit();
   renderHead();
   if(REP) renderReport();
 }
@@ -1919,7 +1941,7 @@ $('btnAddClass').addEventListener('click', function(){ var x = myRules(); var cl
 $('btnAddLevel').addEventListener('click', function(){ var x = myRules(); var lv = x.c.levels.map(function(q){ return {name:q.name, pts:q.pts}; }); lv.push({name:'New level', pts:(lv.length ? lv[lv.length - 1].pts : 0) + 50}); x.r.levels = lv; save(); trackOnce('rules-edit'); renderAll(); });
 $('btnResetRules').addEventListener('click', function(){ var id = (CLUB_BY[S.club] || CLUB_BY['custom']).id; delete S.rules[id]; save(); renderAll(); say('Back to the published rules.'); });
 
-['Name','Num','Email','Phone','Club'].forEach(function(K){ $('me' + K).addEventListener('input', function(){ S.me[K.toLowerCase()] = this.value.slice(0, 200); save(); trackOnce('details-set'); if(REP) renderReport(); }); });
+['Name','Num','Email','Phone','Club'].forEach(function(K){ $('me' + K).addEventListener('input', function(){ S.me[K.toLowerCase()] = this.value.slice(0, 200); save(); trackOnce('details-set'); uEdit(); if(REP) renderReport(); }); });
 $('btnAdd').addEventListener('click', addSpawn);
 $('btnRepClose').addEventListener('click', function(){ REP = ''; $('report').hidden = true; });
 $('repTable').addEventListener('click', function(e){
@@ -1947,7 +1969,7 @@ $('restoreFile').addEventListener('change', function(){
     var st = null; try{ st = JSON.parse(rd.result); }catch(e){}
     if(!st || st.v !== 1 || !Array.isArray(st.spawns)){ say('That file isn\'t a BAP Log backup.'); return; }
     if(!confirm('Replace what\'s on this device with the ' + st.spawns.length + ' spawns in this file?')) return;
-    S = load(JSON.parse(JSON.stringify(st))); save(); REP = ''; $('report').hidden = true; renderAll(); track('restore'); say('Backup opened.');
+    S = load(JSON.parse(JSON.stringify(st))); save(); REP = ''; $('report').hidden = true; renderAll(); track('restore'); say('Backup opened.'); if(S.spawns.some(function(s){ return !s.ex; })) uEdit();
   };
   rd.readAsText(file);
 });
@@ -1959,6 +1981,8 @@ window.addEventListener('focus', newDay); window.addEventListener('pageshow', ne
 window.addEventListener('storage', function(e){ if(e.key === KEY){ S = load(); renderAll(); } else if(e.key === PROKEY){ PRO = lsGet(PROKEY, null); renderPro(); } });
 
 renderAll();
+/* u-return: own spawns saved on an earlier day (before 12-06 there was no bap.uday: those browsers start counting from today) */
+if(realCount()){ (function(){ var d = ''; try{ d = localStorage.getItem('bap.uday') || ''; if(!d) localStorage.setItem('bap.uday', uToday()); }catch(e){} if(d && d < uToday()) trackU('u-return'); })(); }
 (function(){ try{ localStorage.setItem('bap.probe', '1'); localStorage.removeItem('bap.probe'); }catch(e){ UNSAVED = true; } renderUnsaved(); })();
 var scrolled = false; window.addEventListener('scroll', function(){ if(window.scrollY > 200) scrolled = true; }, {passive:true});
 try{ var seenPro = false, proT = 0; new IntersectionObserver(function(es){ es.forEach(function(x){

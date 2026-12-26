@@ -12,6 +12,7 @@
 <meta property="og:url" content="https://samsbench.com/bap-log/">
 <meta property="og:image" content="https://samsbench.com/bap-log/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e3a45'/%3E%3Crect x='3' y='5' width='26' height='22' rx='5' fill='%23fffaf0'/%3E%3Ccircle cx='9' cy='11' r='2.2' fill='%230e3a45'/%3E%3Cpath d='M13 19c3-5 8-5 11 0-3 5-8 5-11 0z' fill='%23e8742a'/%3E%3Cpath d='M13 19l-4-3v6z' fill='%23e8742a'/%3E%3Ccircle cx='21' cy='18.4' r='1' fill='%232a1203'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@600;700&family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
@@ -116,9 +117,14 @@ details.more .in{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .card{background:var(--tag);border:1.5px solid var(--tagLine);border-radius:14px;padding:18px}
 .card .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .card .f{display:flex;flex-direction:column;gap:3px}
-.rules table{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}
+.rules .tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:6px}
+.rules table{width:100%;min-width:520px;border-collapse:collapse;font-size:15px}
 .rules td,.rules th{text-align:left;padding:4px 6px;border-top:1px solid var(--tagLine)}
 .rules input{min-height:34px;padding:4px 8px}
+.flt{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.flt button{border:1.5px solid var(--tagLine);background:var(--tag);color:var(--ink);border-radius:20px;padding:5px 12px;font-size:14px;font-weight:600;min-height:34px}
+.flt button[aria-pressed="true"]{background:var(--water);color:var(--waterInk);border-color:var(--water)}
+#proSec .freeNote{font-size:14.5px;opacity:.92;margin-top:10px}
 #proSec{background:var(--water);color:var(--waterInk);border-radius:16px;padding:22px;margin:28px 0}
 #proSec .cols{display:grid;grid-template-columns:1.1fr 1fr;gap:24px}
 #proSec .price{font-family:"Zilla Slab",serif;font-size:40px;font-weight:700}
@@ -144,6 +150,7 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
   body > *:not(#printArea){display:none!important}
   #printArea{display:block;font:12pt/1.4 Georgia,serif;color:#000}
   body.plainprint > *:not(#printArea):not(#toast){display:revert!important} body.plainprint #printArea{display:none!important}
+  body.plainprint .nav,body.plainprint .acts,body.plainprint #proSec,body.plainprint #shareSec,body.plainprint #rackFilter,body.plainprint .clubbox .row,body.plainprint .rackhead .row,body.plainprint button{display:none!important}
   #printArea table{width:100%;border-collapse:collapse}
   #printArea td{border:1px solid #000;padding:5px 8px;vertical-align:top}
   #printArea td.k{width:35%;font-weight:bold}
@@ -182,8 +189,9 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
   <section aria-labelledby="hRack">
     <div class="rackhead">
       <div><h2 id="hRack">Your spawns</h2><p class="today" id="todayLine"></p></div>
-      <div class="row"><button class="btn" id="btnAdd">+ Log a spawn</button></div>
+      <div class="row"><button class="btn plain small" id="btnClearEx" hidden>Clear sample / start mine</button><button class="btn plain small" id="btnLoadEx" hidden>Load realistic sample</button><button class="btn" id="btnAdd">+ Log a spawn</button></div>
     </div>
+    <div class="flt" id="rackFilter" role="group" aria-label="Filter spawns" hidden></div>
     <div class="rack" id="rack"></div>
   </section>
 
@@ -195,7 +203,7 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
     <div class="row" style="margin-top:14px">
       <button class="btn" id="btnCopyAll">Copy the whole report</button>
       <button class="btn plain" id="btnPrint">Print / save as PDF</button>
-      <a class="btn plain" id="formLink" href="#" target="_blank" rel="noopener" hidden>Open your club's form</a>
+      <a class="btn plain" id="formLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Open your club's form</a>
       <button class="btn plain" id="btnMarkSent">I've sent it</button>
     </div>
   </section>
@@ -230,10 +238,10 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
       <div class="f"><label for="rForm">Link to the club's BAP form (optional)</label><input id="rForm" type="url" placeholder="https://"></div>
     </div>
     <h3 style="margin-top:14px;font-size:18px">Classes and points</h3>
-    <table><thead><tr><th>Class</th><th>Points</th><th>Fewest fry</th><th>Fish in it (your note)</th></tr></thead><tbody id="rClasses"></tbody></table>
+    <div class="tblwrap"><table><thead><tr><th style="min-width:110px">Class</th><th style="min-width:76px">Points</th><th style="min-width:86px">Fewest fry</th><th style="min-width:220px">Fish in it (your note)</th></tr></thead><tbody id="rClasses"></tbody></table></div>
     <div class="row" style="margin-top:6px"><button class="btn plain small" id="btnAddClass">+ Class</button></div>
     <h3 style="margin-top:14px;font-size:18px">Award levels</h3>
-    <table><thead><tr><th>Level</th><th>Points</th></tr></thead><tbody id="rLevels"></tbody></table>
+    <div class="tblwrap"><table style="min-width:300px"><thead><tr><th>Level</th><th style="width:110px">Points</th></tr></thead><tbody id="rLevels"></tbody></table></div>
     <div class="row" style="margin-top:6px"><button class="btn plain small" id="btnAddLevel">+ Level</button><button class="btn plain small" id="btnResetRules">Back to the club's published rules</button></div>
   </section>
 
@@ -247,13 +255,14 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
           <li>A printed report with signature lines for you and your witness.</li>
           <li>A backup file you can open on a new phone or computer.</li>
         </ul>
+        <p class="freeNote"><b>Free forever:</b> up to <span id="freeN2">4</span> spawns, all club rule presets, count-day calendar reminders, points tracker, CSV export, and copy-paste club reports.</p>
         <div id="proState"></div>
       </div>
       <div id="proBuy">
-        <p><a class="btn" id="buyLink" href="#" target="_top">Try Pro free for a month</a></p>
+        <p><a class="btn" id="buyLink" href="#" target="_blank" rel="noopener noreferrer">Try Pro free for a month</a></p>
         <p style="margin-top:4px">Secure checkout by Whop, a payment company. Card, Apple Pay or PayPal. Cancel on Whop before the free month is up and you pay nothing.</p>
         <label for="proKey"><b>Already bought? Enter the email you paid with, or a gift code.</b></label>
-        <div class="row" style="margin-top:6px"><input type="email" id="proKey" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
+        <div class="row" style="margin-top:6px"><input type="text" id="proKey" autocomplete="email" spellcheck="false" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
         <p id="proMsg" aria-live="polite"></p>
       </div>
     </div>
@@ -262,11 +271,11 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
   <section class="card" aria-labelledby="hData">
     <h3 id="hData">Your log stays on this device</h3>
     <p>Nothing you type is uploaded. It's saved in this browser, so it's here next time you open the page on this phone or computer. Clearing the browser's site data erases it, so make a backup file now and then.</p>
-    <div class="row" style="margin-top:8px"><button class="btn plain" id="btnBackup">Download a backup file</button><label class="btn plain" for="restoreFile" style="font-weight:700">Open a backup file</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
+    <div class="row" style="margin-top:8px"><button class="btn plain" id="btnCsv">Export CSV</button><button class="btn plain" id="btnBackup">Download a backup file</button><label class="btn plain" for="restoreFile" style="font-weight:700">Open a backup file</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
   </section>
 
   <footer class="site">
-    <p>BAP Log is made by Sam's Bench · <a href="https://samsbench.com/">samsbench.com</a>. It isn't run by any club: your BAP chair decides points and what counts.</p>
+    <p>BAP Log is made by Sam's Bench · <a href="https://samsbench.com/">All tools at samsbench.com</a>. It isn't run by any club: your BAP chair decides points and what counts.</p>
     <p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p>
   </footer>
 </main>
@@ -1665,7 +1674,7 @@ function gcalUrl(sp, c){
 }
 function dots(sp, c){
   var cd = BAP.countDate(sp, c), z = BAP.dayZero(sp, c), r = BAP.ruleFor(sp, c);
-  if(!cd) return '';
+  if(!cd || r.days <= 0) return '';
   var total = r.days, done = Math.max(0, Math.min(total, BAP.diffDays(z, TODAY))), cols = total > 60 ? Math.ceil(total / 3) : 30, h = '';
   var step = total > 90 ? Math.ceil(total / 90) : 1, n = Math.ceil(total / step), on = Math.floor(done / step);
   for(var i = 0; i < n; i++) h += '<i class="' + (i < on ? 'on' : '') + (i === n - 1 ? ' end' : '') + '"></i>';
@@ -1692,7 +1701,7 @@ function tagHTML(sp, c, t, full){
     + dots(sp, c) + '<p class="daysTxt">' + line + '</p><div class="acts">';
   if(st === 'due' || st === 'short') h += '<button class="btn small" data-act="count">Enter fry count</button>';
   if(st === 'ready' || st === 'short' || st === 'submitted' || st === 'approved') h += '<button class="btn small' + (st === 'ready' ? '' : ' plain') + '" data-act="report">' + (st === 'ready' || st === 'short' ? 'Build the report' : 'See the report') + '</button>';
-  if(cd && (st === 'growing' || st === 'waiting' || st === 'due')) h += '<button class="btn small plain" data-act="ics">Add count day to calendar</button><a class="btn small plain" data-act="gcal" target="_blank" rel="noopener" href="' + esc(gcalUrl(sp, c)) + '">Google Calendar</a>';
+  if(cd && (st === 'growing' || st === 'waiting' || st === 'due')) h += '<button class="btn small plain" data-act="ics">Add count day to calendar</button><a class="btn small plain" data-act="gcal" target="_blank" rel="noopener noreferrer" href="' + esc(gcalUrl(sp, c)) + '">Google Calendar</a>';
   h += '<button class="btn small plain" data-act="edit" aria-expanded="' + (S.open === sp.id) + '">' + (S.open === sp.id ? 'Close' : 'Edit') + '</button></div></div>';
   if(!full) return h;
   return '<article class="tagc' + (sp.ex ? ' ex' : '') + '" data-id="' + sp.id + '">' + h + (S.open === sp.id ? editorHTML(sp, c) : '') + '</article>';
@@ -1730,16 +1739,39 @@ function editorHTML(sp, c){
     + '</div></details><div class="row" style="grid-column:1/-1"><button class="btn plain small" data-act="del">Delete this tag</button></div></div>';
   return h;
 }
+var FLT = 'all';
+function fltMatch(st, f){
+  if(f === 'action') return st === 'due' || st === 'short' || st === 'ready' || st === 'waiting';
+  if(f === 'growing') return st === 'growing';
+  if(f === 'done') return st === 'submitted' || st === 'approved';
+  return true;
+}
+function renderFilter(c){
+  var box = $('rackFilter');
+  if(!box) return;
+  if(S.spawns.length < 2){ FLT = 'all'; box.hidden = true; return; }
+  var cnt = {all: S.spawns.length, action: 0, growing: 0, done: 0};
+  S.spawns.forEach(function(sp){ var st = BAP.status(sp, c, TODAY); if(fltMatch(st, 'action')) cnt.action++; if(fltMatch(st, 'growing')) cnt.growing++; if(fltMatch(st, 'done')) cnt.done++; });
+  if(FLT !== 'all' && !cnt[FLT]) FLT = 'all';
+  var tabs = [['all','All'],['action','Action needed'],['growing','Growing'],['done','Sent & given']];
+  box.hidden = false;
+  box.innerHTML = tabs.map(function(x){ return '<button type="button" data-flt="' + x[0] + '" aria-pressed="' + (FLT === x[0]) + '">' + x[1] + ' (' + cnt[x[0]] + ')</button>'; }).join('');
+}
 function renderRack(){
   var c = club(), t = BAP.totals(S.spawns, c, TODAY), order = {due:0, short:1, ready:2, waiting:3, growing:4, submitted:5, approved:6, lost:7};
+  $('btnClearEx').hidden = !hasExample();
+  $('btnLoadEx').hidden = S.spawns.length > 0;
+  renderFilter(c);
   var list = S.spawns.slice().sort(function(a, b){
     var sa = BAP.status(a, c, TODAY), sb = BAP.status(b, c, TODAY);
     if(order[sa] !== order[sb]) return order[sa] - order[sb];
     var da = BAP.daysLeft(a, c, TODAY), db = BAP.daysLeft(b, c, TODAY);
     return (da == null ? 1e9 : da) - (db == null ? 1e9 : db);
   });
-  $('rack').innerHTML = list.length ? list.map(function(sp){ return tagHTML(sp, c, t, true); }).join('')
-    : '<div class="empty"><p><b>No spawns yet.</b> When a pair spawns, log it here and you\'ll get the count day.</p></div>';
+  var shown = FLT === 'all' ? list : list.filter(function(sp){ return fltMatch(BAP.status(sp, c, TODAY), FLT); });
+  $('rack').innerHTML = shown.length ? shown.map(function(sp){ return tagHTML(sp, c, t, true); }).join('')
+    : list.length ? '<div class="empty"><p>No spawns in this filter.</p><div class="row" style="justify-content:center;margin-top:8px"><button class="btn plain small" type="button" data-act="showAll">Show all spawns</button></div></div>'
+    : '<div class="empty"><p><b>No spawns yet.</b> When a pair spawns, log it here and you\'ll get the count day.</p><div class="row" style="justify-content:center;margin-top:10px"><button class="btn plain small" type="button" data-act="loadEx">Load realistic sample</button></div></div>';
   renderToday();
 }
 /* while someone types in a tag's editor, redraw only its head (status, dots, buttons): redrawing the editor would swap out the field they just tapped */
@@ -1761,7 +1793,7 @@ function renderToday(){
 function renderMe(){ ['name','num','email','phone','club'].forEach(function(k){ var el = $('me' + k.charAt(0).toUpperCase() + k.slice(1)); if(el && document.activeElement !== el) el.value = S.me[k] || ''; }); }
 function renderRules(){
   var c = club();
-  $('rulesSrc').innerHTML = c.src ? 'From the club\'s own page: <a href="' + esc(c.src) + '" target="_blank" rel="noopener">' + esc(c.src.replace(/^https?:\/\//, '').slice(0, 60)) + '</a>' + (c.checked ? ' (read ' + esc(c.checked) + ')' : '') + '.' + (c.note ? ' ' + esc(c.note) : '') : 'Type your club\'s numbers in from its BAP rules.';
+  $('rulesSrc').innerHTML = c.src ? 'From the club\'s own page: <a href="' + esc(c.src) + '" target="_blank" rel="noopener noreferrer">' + esc(c.src.replace(/^https?:\/\//, '').slice(0, 60)) + '</a>' + (c.checked ? ' (read ' + esc(c.checked) + ')' : '') + '.' + (c.note ? ' ' + esc(c.note) : '') : 'Type your club\'s numbers in from its BAP rules.';
   ['rFrom','rDays','rMin','rForm'].forEach(function(id){ var el = $(id); if(document.activeElement === el) return; el.value = id === 'rFrom' ? c.from : id === 'rDays' ? c.days : id === 'rMin' ? c.minFry : (c.form || ''); });
   if(!$('rulesSec').contains(document.activeElement)){
     $('rClasses').innerHTML = c.classes.map(function(x, i){ return '<tr><td><input data-cl="' + i + '" data-f="name" value="' + esc(x.name) + '" aria-label="Class name"></td><td><input data-cl="' + i + '" data-f="pts" value="' + esc(x.pts) + '" inputmode="numeric" aria-label="Points"></td><td><input data-cl="' + i + '" data-f="minFry" value="' + esc(x.minFry == null ? '' : x.minFry) + '" inputmode="numeric" aria-label="Fewest fry for this class" placeholder="' + esc(c.minFry) + '"></td><td><input data-cl="' + i + '" data-f="eg" value="' + esc(x.eg || '') + '" aria-label="Fish in this class"></td></tr>'; }).join('');
@@ -1817,7 +1849,7 @@ function buyUrl(){
 }
 function renderPro(){
   $('buyLink').href = buyUrl(); $('buyLink').textContent = 'Try Pro free for a month';
-  $('proPrice').textContent = PRICE; $('freeN').textContent = FREE_N;
+  $('proPrice').textContent = PRICE; $('freeN').textContent = FREE_N; if($('freeN2')) $('freeN2').textContent = FREE_N;
   if(isPro()){
     $('proBuy').hidden = true;
     $('proState').innerHTML = '<p class="ok">Pro is on for this browser' + (PRO.email ? ' (' + esc(PRO.email) + ')' : '') + '. Thank you.</p><p>On another device, enter the same email or code there.</p>';
@@ -1833,51 +1865,69 @@ function sha256hex(s){
   });
 }
 var unlocking = false;
+function setUnlockBusy(b){ unlocking = b; var btn = $('btnUnlock'); if(btn) btn.disabled = b; }
 function unlock(){
   var v = $('proKey').value.trim(), msg = $('proMsg');
   if(unlocking) return;
   if(!v){ msg.innerHTML = '<span class="err">Type the email you paid with, or your gift code.</span>'; return; }
   if(v.indexOf('@') < 0){
     if(!window.crypto || !crypto.subtle){ msg.innerHTML = '<span class="err">This browser can\'t check codes. Try another browser.</span>'; return; }
+    setUnlockBusy(true); msg.textContent = 'Checking…';
     sha256hex(v.toUpperCase().replace(/\s+/g, '')).then(function(hx){ return giftAsk(hx).then(function(){ return hx; }); }).then(function(hx){
+      setUnlockBusy(false);
       if(GIFT_OK[hx]){ PRO = {gift: hx.slice(0, 12)}; lsSet(PROKEY, PRO); track('pro-gift'); track('gift-' + hx.slice(0, 8)); msg.textContent = ''; renderAll(); say('Pro unlocked. Enjoy!'); }
       else msg.innerHTML = '<span class="err">That code didn\'t match. Check the email it came in, or use the email you paid with.</span>';
-    }, function(){ msg.innerHTML = '<span class="err">Couldn\'t check that code right now. It may be fine: wait a few minutes and try again.</span>'; });
+    }, function(){ setUnlockBusy(false); msg.innerHTML = '<span class="err">Couldn\'t check that code right now. It may be fine: wait a few minutes and try again.</span>'; });
     return;
   }
-  unlocking = true; msg.textContent = 'Checking…';
+  setUnlockBusy(true); msg.textContent = 'Checking…';
   fetch(VERIFY_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({app:APP_KEY, email:v})})
     .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
     .then(function(j){
-      unlocking = false;
+      setUnlockBusy(false);
       if(j && j.ok && j.valid){ PRO = {email:v.toLowerCase(), checked:Date.now()}; lsSet(PROKEY, PRO); track('pro-unlocked'); msg.textContent = ''; renderAll(); say('Pro unlocked. Thank you!'); }
       else if(j && j.ok){ track('pro-notfound'); msg.innerHTML = '<span class="err">No purchase found for that email. Use the email you typed at checkout. Just paid? Wait a minute and try again.</span>'; }
       else throw new Error('bad reply');
-    }).catch(function(){ unlocking = false; msg.innerHTML = '<span class="err">Couldn\'t reach the checker right now. Check your connection, or wait a few minutes and try again.</span>'; });
+    }).catch(function(){ setUnlockBusy(false); msg.innerHTML = '<span class="err">Couldn\'t reach the checker right now. Check your connection, or wait a few minutes and try again.</span>'; });
 }
-/* the checkout is on another site: hand buy-click straight to count.js (not the queue) and go within about a second */
-var buying = false;
-window.addEventListener('pageshow', function(){ buying = false; });
-function buyClick(e, a){
-  if(e.ctrlKey || e.metaKey || e.shiftKey){ track('buy-click'); return; }
-  e.preventDefault(); if(buying) return; buying = true;
-  var url = a.href, names = SELFTEST ? ['buy-click.' + SRC] : SRC ? ['buy-click.' + SRC, 'buy-click'] : ['buy-click'];
-  var gc = window.goatcounter && window.goatcounter.count;
-  function hit(n){ try{ window.goatcounter.count({path:n, title:n, event:true}); }catch(err){} }
-  if(gc){ hit(names[0]); if(names[1]) setTimeout(function(){ hit(names[1]); }, 450); }
-  setTimeout(function(){ location.href = url; }, gc ? (names[1] ? 900 : 350) : 150);
-  setTimeout(function(){ buying = false; }, 3000);
-}
+/* checkout opens in a new tab so the log stays open and GoatCounter delivers buy-click cleanly */
+function buyClick(){ track('buy-click'); }
 
 /* ---------- actions ---------- */
 function byId(id){ for(var i = 0; i < S.spawns.length; i++) if(S.spawns[i].id === id) return S.spawns[i]; return null; }
 function started(){ trackOnce('tool-start'); }
 function dropExamples(){ if(!hasExample()) return; S.spawns = S.spawns.filter(function(s){ return !s.ex; }); if(REP && !byId(REP)){ REP = ''; $('report').hidden = true; } track('example-clear'); }
 function addSpawn(){
+  FLT = 'all';
   dropExamples();
   if(!isPro() && realCount() >= FREE_N){ proGate('Logging more than ' + FREE_N + ' spawns'); renderAll(); return; }
   var s = blankSpawn(); S.spawns.push(s); S.open = s.id; save(); started(); track('spawn-added'); renderAll();
   var el = $('e_common_' + s.id); if(el){ el.focus(); el.scrollIntoView({block:'center'}); }
+}
+function loadSample(){
+  FLT = 'all';
+  var ex = example(); S.spawns = ex.spawns; S.open = ''; REP = ''; $('report').hidden = true; save(); renderAll(); say('Realistic sample loaded.');
+}
+function clearSample(){
+  if(!hasExample()) return;
+  FLT = 'all'; dropExamples(); S.open = ''; save(); renderAll(); say('Sample cleared — ready for your spawns.');
+}
+function csvCell(v){
+  var s = String(v == null ? '' : v);
+  if(/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function exportCsv(){
+  if(!S.spawns.length){ say('No spawns to export yet.'); return; }
+  var c = club(), cols = ['Common name','Scientific name','Color form / variety','Status','Class','Points','Spawn date','Hatch / birth date','Free-swimming date','Count day','Date counted','Fry alive','Spawning method','Tank size','Temp','pH','Hardness','Witness','Notes'];
+  var lines = [cols.map(csvCell).join(',')];
+  S.spawns.forEach(function(sp){
+    var cl = BAP.classOf(sp, c), p = BAP.points(sp, c), st = BAP.status(sp, c, TODAY);
+    lines.push([sp.common, sp.sci, sp.variant, LABEL[st] || st, cl ? cl.name : '', isFinite(p) ? p : '', sp.spawned, sp.hatched, sp.free, BAP.countDate(sp, c), sp.countedOn, sp.fry, sp.method, sp.tank, sp.temp, sp.ph, sp.hard, sp.witness, sp.notes].map(csvCell).join(','));
+  });
+  downloadFile('bap-log-' + TODAY + '.csv', 'text/csv;charset=utf-8', lines.join('\r\n') + '\r\n');
+  if(realCount()) trackU('u-export');
+  say('CSV exported.');
 }
 function downloadFile(name, type, text){
   var blob = new Blob([text], {type: type}), a = document.createElement('a');
@@ -1885,14 +1935,22 @@ function downloadFile(name, type, text){
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 800);
 }
 function slug(s){ return String(s || 'spawn').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'spawn'; }
+$('rackFilter').addEventListener('click', function(e){
+  var b = e.target.closest('[data-flt]'); if(!b) return;
+  FLT = b.getAttribute('data-flt') || 'all'; renderRack();
+});
 $('rack').addEventListener('click', function(e){
   var b = e.target.closest('[data-act]'); if(!b) return;
+  var act = b.getAttribute('data-act');
+  if(act === 'loadEx'){ loadSample(); return; }
+  if(act === 'showAll'){ FLT = 'all'; renderRack(); return; }
   var card = b.closest('[data-id]'), sp = card && byId(card.getAttribute('data-id')); if(!sp) return;
-  var act = b.getAttribute('data-act'), c = club();
+  var c = club();
   if(act === 'edit'){ S.open = S.open === sp.id ? '' : sp.id; save(); renderRack(); var el = document.querySelector('[data-id="' + sp.id + '"] [data-act="edit"]'); if(el) el.focus(); return; }
   if(act === 'count'){ S.open = sp.id; save(); renderRack(); var fe = $('e_fry_' + sp.id); if(fe){ fe.focus(); fe.scrollIntoView({block:'center'}); } return; }
   if(act === 'report'){ openReport(sp.id); return; }
   if(act === 'ics'){ var t = BAP.ics(sp, c, new Date().toISOString()); if(!t) return; downloadFile('bap-count-day-' + slug(sp.common || sp.sci) + '.ics', 'text/calendar', t); if(!sp.ex){ track('calendar'); trackU('u-export'); } say('Open the file to add ' + fmtDate(BAP.countDate(sp, c)) + ' to your calendar.'); return; }
+  if(act === 'gcal'){ if(!sp.ex){ track('calendar'); trackU('u-export'); } return; }
   if(act === 'del'){ if(!confirm('Delete "' + (sp.common || sp.sci || 'this spawn') + '"?')) return; S.spawns = S.spawns.filter(function(x){ return x.id !== sp.id; }); if(REP === sp.id){ REP = ''; $('report').hidden = true; } S.open = ''; save(); renderAll(); return; }
 });
 function onSpawnInput(e){
@@ -1954,6 +2012,9 @@ $('btnResetRules').addEventListener('click', function(){ var id = (CLUB_BY[S.clu
 
 ['Name','Num','Email','Phone','Club'].forEach(function(K){ $('me' + K).addEventListener('input', function(){ S.me[K.toLowerCase()] = this.value.slice(0, 200); save(); trackOnce('details-set'); uEdit(); if(REP) renderReport(); }); });
 $('btnAdd').addEventListener('click', addSpawn);
+$('btnClearEx').addEventListener('click', clearSample);
+$('btnLoadEx').addEventListener('click', loadSample);
+$('btnCsv').addEventListener('click', exportCsv);
 $('btnRepClose').addEventListener('click', function(){ REP = ''; $('report').hidden = true; });
 $('repTable').addEventListener('click', function(e){
   var b = e.target.closest('[data-copy]'); if(!b) return; var sp = repSpawn(); if(!sp) return;
@@ -1967,7 +2028,7 @@ $('btnMarkSent').addEventListener('click', function(){ var sp = repSpawn(); if(!
 $('btnShare').addEventListener('click', function(){ copyText(shareLink()).then(function(){ say('Link copied.'); track('share-copy'); }, function(){ say(shareLink()); }); });
 $('btnUnlock').addEventListener('click', unlock);
 $('proKey').addEventListener('keydown', function(e){ if(e.key === 'Enter') unlock(); });
-$('buyLink').addEventListener('click', function(e){ buyClick(e, this); });
+$('buyLink').addEventListener('click', buyClick);
 $('buyLink').addEventListener('auxclick', function(e){ if(e.button === 1) track('buy-click'); });
 $('btnBackup').addEventListener('click', function(){
   if(!isPro() && !UNSAVED){ proGate('The backup file'); return; }   // when this browser can't save, the file is the only copy: never behind Pro

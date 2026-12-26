@@ -143,8 +143,8 @@ details.more .in{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .card .ok{color:var(--ok)} .card .err{color:var(--due)}
 footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;margin-top:28px;font-size:15px}
 footer.site a{text-underline-offset:3px}
-#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;z-index:9}
-#toast.on{opacity:1}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;display:none;pointer-events:none;max-width:92vw;z-index:9}
+#toast.on{display:block}
 #printArea{display:none}
 @media (max-width:760px){
   .hero,.cards,#proSec .cols{grid-template-columns:1fr}
@@ -1930,7 +1930,7 @@ function clearSample(){
 }
 function csvCell(v){
   var s = String(v == null ? '' : v);
-  if(/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if(/^[ \t]*[=+\-@]|^[\t\r]/.test(s)) s = "'" + s;
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function exportCsv(){
@@ -1941,13 +1941,13 @@ function exportCsv(){
     var cl = BAP.classOf(sp, c), p = BAP.points(sp, c), st = BAP.status(sp, c, TODAY);
     lines.push([sp.common, sp.sci, sp.variant, LABEL[st] || st, cl ? cl.name : '', isFinite(p) ? p : '', sp.spawned, sp.hatched, sp.free, BAP.countDate(sp, c), sp.countedOn, sp.fry, sp.method, sp.tank, sp.temp, sp.ph, sp.hard, sp.witness, sp.notes].map(csvCell).join(','));
   });
-  downloadFile('bap-log-' + TODAY + '.csv', 'text/csv;charset=utf-8', lines.join('\r\n') + '\r\n');
+  downloadFile('bap-log-' + TODAY + '.csv', 'text/csv;charset=utf-8', '\uFEFF' + lines.join('\r\n') + '\r\n');
   if(realCount()) trackU('u-export');
   say('CSV exported.');
 }
 function downloadFile(name, type, text){
   var blob = new Blob([text], {type: type}), a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  a.href = URL.createObjectURL(blob); a.download = name; a.hidden = true; a.tabIndex = -1; a.setAttribute('aria-hidden', 'true'); document.body.appendChild(a); a.click();
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 800);
 }
 function slug(s){ return String(s || 'spawn').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'spawn'; }
@@ -2031,7 +2031,7 @@ $('btnAdd').addEventListener('click', addSpawn);
 $('btnClearEx').addEventListener('click', clearSample);
 $('btnLoadEx').addEventListener('click', loadSample);
 $('btnCsv').addEventListener('click', exportCsv);
-$('btnRepClose').addEventListener('click', function(){ REP = ''; $('report').hidden = true; });
+$('btnRepClose').addEventListener('click', function(){ REP = ''; $('report').hidden = true; $('printArea').innerHTML = ''; });
 $('repTable').addEventListener('click', function(e){
   var b = e.target.closest('[data-copy]'); if(!b) return; var sp = repSpawn(); if(!sp) return;
   var row = BAP.reportRows(sp, club(), S.me, TODAY)[+b.getAttribute('data-copy')]; if(!row) return;
@@ -2062,7 +2062,7 @@ $('restoreFile').addEventListener('change', function(){
   rd.readAsText(file);
 });
 window.addEventListener('beforeprint', function(){ if(!$('printArea').innerHTML) document.body.classList.add('plainprint'); });
-window.addEventListener('afterprint', function(){ document.body.classList.remove('plainprint'); });
+window.addEventListener('afterprint', function(){ document.body.classList.remove('plainprint'); $('printArea').innerHTML = ''; });
 function newDay(){ var d = isoToday(); if(d !== TODAY){ TODAY = d; renderAll(); } }
 document.addEventListener('visibilitychange', function(){ if(!document.hidden) newDay(); });
 window.addEventListener('focus', newDay); window.addEventListener('pageshow', newDay); setInterval(newDay, 60000);

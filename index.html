@@ -24,36 +24,43 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.skip-link{position:absolute;left:12px;top:-60px;z-index:50;background:var(--fry);color:var(--fryInk);border:2px solid var(--fryInk);border-radius:8px;padding:10px 16px;font-weight:700;text-decoration:none}
+.skip-link:focus-visible{top:12px}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
 h1,h2,h3{font-family:"Zilla Slab",Rockwell,Georgia,serif;line-height:1.08;margin:0}
 h1{font-weight:700;font-size:clamp(34px,6vw,60px)}
 h2{font-weight:700;font-size:clamp(23px,3.2vw,32px)}
 h3{font-weight:700;font-size:21px}
+.card h2{font-size:21px}
 p{margin:.4em 0}
 a{color:inherit}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.top :focus-visible,#proSec :focus-visible{outline:3px solid #ffd8bd;outline-offset:2px}
+.file-btn:has(:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
 .wrap{max-width:1040px;margin:0 auto;padding:0 16px}
-.btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--fryInk);background:var(--fry);color:var(--fryInk);font-weight:700;text-decoration:none;line-height:1.2}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--fryInk);background:var(--fry);color:var(--fryInk);font-weight:700;text-decoration:none;line-height:1.2;cursor:pointer}
 .btn:hover{filter:brightness(1.06)}
 .btn.ghost{background:transparent;border-color:currentColor}
-.btn.small{min-height:36px;padding:4px 12px;font-size:15px;border-radius:8px}
-.btn.plain{background:#fff;border-color:var(--line);color:var(--ink)}
+.btn.small{min-height:38px;padding:5px 12px;font-size:15px;border-radius:8px}
+.btn.plain{background:#fff;border-color:#6d837d;color:var(--ink)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 label{font-weight:600}
-input,select,textarea{border:1.5px solid #9fb3ad;border-radius:8px;background:#fff;padding:8px 10px;min-height:42px;width:100%}
+input,select,textarea{border:1.5px solid #647c77;border-radius:8px;background:#fff;padding:8px 10px;min-height:44px;width:100%}
 textarea{min-height:70px;resize:vertical}
 .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
 
 /* top band: the water */
 .top{background:var(--water);color:var(--waterInk)}
-.nav{display:flex;align-items:center;gap:12px;padding:14px 0}
-.logo{display:flex;align-items:center;gap:8px;font-family:"Zilla Slab",serif;font-weight:700;font-size:22px;text-decoration:none}
+.nav{display:flex;align-items:center;gap:12px;padding:10px 0}
+.logo{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-family:"Zilla Slab",serif;font-weight:700;font-size:22px;text-decoration:none}
 .logo svg{width:30px;height:30px}
 .sp{flex:1}
-.nav a.pro{font-weight:700}
+.nav a.pro{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:6px 14px;border-radius:8px;border:1.5px solid rgba(242,247,245,.55);font-weight:700;text-decoration:none}
+.nav a.pro:hover{background:var(--water2);border-color:var(--waterInk)}
 .hero{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;padding:18px 0 34px;align-items:end}
 .hero p.lead{font-size:19px;max-width:34em;margin-top:12px}
 .clubbox{background:var(--water2);border:1.5px solid #3d7a88;border-radius:14px;padding:16px}
@@ -109,8 +116,8 @@ details.more .in{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 /* report */
 #report{background:#fff;border:2px solid var(--water);border-radius:14px;margin:24px 0;padding:18px}
 #report table{width:100%;border-collapse:collapse}
-#report td{border-top:1px solid var(--line);padding:7px 6px;vertical-align:top}
-#report td.k{font-weight:600;width:38%}
+#report td,#report th{border-top:1px solid var(--line);padding:7px 6px;vertical-align:top;text-align:left}
+#report th.k{font-weight:600;width:38%}
 #report td.c{width:1%;white-space:nowrap}
 .miss{background:var(--waitBg);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:15px}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:26px 0}
@@ -120,19 +127,22 @@ details.more .in{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rules .tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:6px}
 .rules table{width:100%;min-width:520px;border-collapse:collapse;font-size:15px}
 .rules td,.rules th{text-align:left;padding:4px 6px;border-top:1px solid var(--tagLine)}
-.rules input{min-height:34px;padding:4px 8px}
+.rules input{min-height:38px;padding:4px 8px}
 .flt{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-.flt button{border:1.5px solid var(--tagLine);background:var(--tag);color:var(--ink);border-radius:20px;padding:5px 12px;font-size:14px;font-weight:600;min-height:34px}
+.flt button{border:1.5px solid #8c7d5e;background:var(--tag);color:var(--ink);border-radius:20px;padding:6px 13px;font-size:14px;font-weight:600;min-height:38px}
 .flt button[aria-pressed="true"]{background:var(--water);color:var(--waterInk);border-color:var(--water)}
-#proSec .freeNote{font-size:14.5px;opacity:.92;margin-top:10px}
-#proSec{background:var(--water);color:var(--waterInk);border-radius:16px;padding:22px;margin:28px 0}
+#proSec .freeNote{font-size:14.5px;color:var(--waterInk);margin-top:10px}
+#proSec{background:var(--water);color:var(--waterInk);border-radius:16px;padding:24px;margin:28px 0}
 #proSec .cols{display:grid;grid-template-columns:1.1fr 1fr;gap:24px}
 #proSec .price{font-family:"Zilla Slab",serif;font-size:40px;font-weight:700}
+#proSec #buyLink{padding:11px 20px;font-size:17px}
+#proSec .unlockBox{border-top:1px solid rgba(242,247,245,.25);padding-top:14px;margin-top:16px}
 #proSec input{color:var(--ink)}
 #proSec .btn.ghost{color:var(--waterInk)}
 .ok{color:#bff0cf;font-weight:700} .err{color:#ffd2c4;font-weight:700}
 .card .ok{color:var(--ok)} .card .err{color:var(--due)}
-footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15px}
+footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;margin-top:28px;font-size:15px}
+footer.site a{text-underline-offset:3px}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;z-index:9}
 #toast.on{opacity:1}
 #printArea{display:none}
@@ -140,7 +150,8 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
   .hero,.cards,#proSec .cols{grid-template-columns:1fr}
   .ed,details.more .in,.card .g2{grid-template-columns:1fr}
   .rack{grid-template-columns:1fr}
-  #report td.k{width:auto;display:block;border:0;padding-bottom:0}
+  .btn.small,.flt button,.rules input{min-height:44px}
+  #report th.k{width:auto;display:block;border:0;padding-bottom:0}
   #report td{display:block}
   #report tr{display:block;border-top:1px solid var(--line);padding:4px 0}
   #report td.c{width:auto}
@@ -150,7 +161,7 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
   body > *:not(#printArea){display:none!important}
   #printArea{display:block;font:12pt/1.4 Georgia,serif;color:#000}
   body.plainprint > *:not(#printArea):not(#toast){display:revert!important} body.plainprint #printArea{display:none!important}
-  body.plainprint .nav,body.plainprint .acts,body.plainprint #proSec,body.plainprint #shareSec,body.plainprint #rackFilter,body.plainprint .clubbox .row,body.plainprint .rackhead .row,body.plainprint button{display:none!important}
+  body.plainprint .skip-link,body.plainprint .nav,body.plainprint .acts,body.plainprint #proSec,body.plainprint #shareSec,body.plainprint #rackFilter,body.plainprint .clubbox .row,body.plainprint .rackhead .row,body.plainprint button{display:none!important}
   #printArea table{width:100%;border-collapse:collapse}
   #printArea td{border:1px solid #000;padding:5px 8px;vertical-align:top}
   #printArea td.k{width:35%;font-weight:bold}
@@ -161,12 +172,13 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
 </style>
 </head>
 <body>
-<div class="top">
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<header class="top">
   <div class="wrap">
-    <div class="nav">
+    <nav class="nav" aria-label="Primary">
       <a class="logo" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="5" fill="#fffaf0"/><circle cx="9" cy="11" r="2.2" fill="#0e3a45"/><path d="M13 19c3-5 8-5 11 0-3 5-8 5-11 0z" fill="#e8742a"/><path d="M13 19l-4-3v6z" fill="#e8742a"/><circle cx="21" cy="18.4" r="1" fill="#2a1203"/></svg>BAP Log</a>
       <span class="sp"></span><a class="pro" href="#proSec">Pro</a>
-    </div>
+    </nav>
     <div class="hero">
       <div>
         <h1>Every spawn, counted on the right day.</h1>
@@ -175,42 +187,42 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
       <div class="clubbox">
         <label for="club">Your club's BAP rules</label>
         <select id="club"></select>
-        <p class="rule" id="ruleLine"></p>
-        <div class="row"><button class="btn ghost small" id="btnRules" aria-expanded="false" aria-controls="rulesSec">Check or change these rules</button></div>
+        <p class="rule" id="ruleLine" aria-live="polite"></p>
+        <div class="row"><button type="button" class="btn ghost small" id="btnRules" aria-expanded="false" aria-controls="rulesSec">Check or change these rules</button></div>
       </div>
     </div>
   </div>
-</div>
+</header>
 
-<main class="wrap">
+<main id="main-content" class="wrap" tabindex="-1">
   <p id="unsaved" class="miss" role="alert" hidden style="margin:14px 0 0;border:2px solid var(--due)"><b>This browser isn't saving your log.</b> It may be in private mode or out of space. Anything you type is gone when you close the page: use "Download a backup file" below, or open the page in a normal browser window.</p>
-  <section class="meter" id="meter" aria-label="Your BAP points"></section>
+  <section class="meter" id="meter" aria-label="Your BAP points" aria-live="polite"></section>
 
   <section aria-labelledby="hRack">
     <div class="rackhead">
-      <div><h2 id="hRack">Your spawns</h2><p class="today" id="todayLine"></p></div>
-      <div class="row"><button class="btn plain small" id="btnClearEx" hidden>Clear sample / start mine</button><button class="btn plain small" id="btnLoadEx" hidden>Load realistic sample</button><button class="btn" id="btnAdd">+ Log a spawn</button></div>
+      <div><h2 id="hRack">Your spawns</h2><p class="today" id="todayLine" aria-live="polite"></p></div>
+      <div class="row"><button type="button" class="btn plain small" id="btnClearEx" hidden>Clear sample / start mine</button><button type="button" class="btn plain small" id="btnLoadEx" hidden>Load realistic sample</button><button type="button" class="btn" id="btnAdd">+ Log a spawn</button></div>
     </div>
     <div class="flt" id="rackFilter" role="group" aria-label="Filter spawns" hidden></div>
     <div class="rack" id="rack"></div>
   </section>
 
   <section id="report" hidden aria-labelledby="hRep">
-    <div class="row" style="justify-content:space-between"><h2 id="hRep">BAP report</h2><button class="btn plain small" id="btnRepClose">Close</button></div>
+    <div class="row" style="justify-content:space-between"><h2 id="hRep">BAP report</h2><button type="button" class="btn plain small" id="btnRepClose">Close</button></div>
     <p>Copy each line into the matching box on your club's form, or copy it all for an email to your BAP chair.</p>
-    <div id="repMiss"></div>
+    <div id="repMiss" aria-live="polite"></div>
     <table id="repTable"></table>
     <div class="row" style="margin-top:14px">
-      <button class="btn" id="btnCopyAll">Copy the whole report</button>
-      <button class="btn plain" id="btnPrint">Print / save as PDF</button>
+      <button type="button" class="btn" id="btnCopyAll">Copy the whole report</button>
+      <button type="button" class="btn plain" id="btnPrint">Print / save as PDF</button>
       <a class="btn plain" id="formLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Open your club's form</a>
-      <button class="btn plain" id="btnMarkSent">I've sent it</button>
+      <button type="button" class="btn plain" id="btnMarkSent">I've sent it</button>
     </div>
   </section>
 
   <div class="cards">
     <section class="card" aria-labelledby="hMe">
-      <h3 id="hMe">Your details for the form</h3>
+      <h2 id="hMe">Your details for the form</h2>
       <p>Filled into every report. Kept on this device only.</p>
       <div class="g2">
         <div class="f"><label for="meName">Name</label><input id="meName" autocomplete="name"></div>
@@ -221,14 +233,14 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
       </div>
     </section>
     <section class="card" id="shareSec" aria-labelledby="hShare">
-      <h3 id="hShare">Know someone working on their BAP?</h3>
+      <h2 id="hShare">Know someone working on their BAP?</h2>
       <p>Send them the link. It's free to use, nothing to install, no sign-up.</p>
-      <div class="row" style="margin-top:10px"><button class="btn plain" id="btnShare">Copy the link</button></div>
+      <div class="row" style="margin-top:10px"><button type="button" class="btn plain" id="btnShare">Copy the link</button></div>
     </section>
   </div>
 
   <section class="card rules" id="rulesSec" hidden aria-labelledby="hRules">
-    <div class="row" style="justify-content:space-between"><h3 id="hRules">BAP rules used for your counts and points</h3><button class="btn plain small" id="btnRulesClose">Done</button></div>
+    <div class="row" style="justify-content:space-between"><h2 id="hRules">BAP rules used for your counts and points</h2><button type="button" class="btn plain small" id="btnRulesClose">Done</button></div>
     <p id="rulesSrc"></p>
     <p>Rules change. If your club's page says something different, change it here; your change is kept on this device and the club's page wins.</p>
     <div class="g2">
@@ -238,11 +250,11 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
       <div class="f"><label for="rForm">Link to the club's BAP form (optional)</label><input id="rForm" type="url" placeholder="https://"></div>
     </div>
     <h3 style="margin-top:14px;font-size:18px">Classes and points</h3>
-    <div class="tblwrap"><table><thead><tr><th style="min-width:110px">Class</th><th style="min-width:76px">Points</th><th style="min-width:86px">Fewest fry</th><th style="min-width:220px">Fish in it (your note)</th></tr></thead><tbody id="rClasses"></tbody></table></div>
-    <div class="row" style="margin-top:6px"><button class="btn plain small" id="btnAddClass">+ Class</button></div>
+    <div class="tblwrap"><table><thead><tr><th scope="col" style="min-width:110px">Class</th><th scope="col" style="min-width:76px">Points</th><th scope="col" style="min-width:86px">Fewest fry</th><th scope="col" style="min-width:220px">Fish in it (your note)</th></tr></thead><tbody id="rClasses"></tbody></table></div>
+    <div class="row" style="margin-top:6px"><button type="button" class="btn plain small" id="btnAddClass">+ Class</button></div>
     <h3 style="margin-top:14px;font-size:18px">Award levels</h3>
-    <div class="tblwrap"><table style="min-width:300px"><thead><tr><th>Level</th><th style="width:110px">Points</th></tr></thead><tbody id="rLevels"></tbody></table></div>
-    <div class="row" style="margin-top:6px"><button class="btn plain small" id="btnAddLevel">+ Level</button><button class="btn plain small" id="btnResetRules">Back to the club's published rules</button></div>
+    <div class="tblwrap"><table style="min-width:300px"><thead><tr><th scope="col">Level</th><th scope="col" style="width:110px">Points</th></tr></thead><tbody id="rLevels"></tbody></table></div>
+    <div class="row" style="margin-top:6px"><button type="button" class="btn plain small" id="btnAddLevel">+ Level</button><button type="button" class="btn plain small" id="btnResetRules">Back to the club's published rules</button></div>
   </section>
 
   <section id="proSec" aria-labelledby="hPro">
@@ -256,29 +268,33 @@ footer.site{border-top:1.5px solid var(--line);padding:20px 0 40px;font-size:15p
           <li>A backup file you can open on a new phone or computer.</li>
         </ul>
         <p class="freeNote"><b>Free forever:</b> up to <span id="freeN2">4</span> spawns, all club rule presets, count-day calendar reminders, points tracker, CSV export, and copy-paste club reports.</p>
-        <div id="proState"></div>
+        <div id="proState" aria-live="polite"></div>
       </div>
       <div id="proBuy">
         <p><a class="btn" id="buyLink" href="#" target="_blank" rel="noopener noreferrer">Try Pro free for a month</a></p>
-        <p style="margin-top:4px">Secure checkout by Whop, a payment company. Card, Apple Pay or PayPal. Cancel on Whop before the free month is up and you pay nothing.</p>
-        <label for="proKey"><b>Already bought? Enter the email you paid with, or a gift code.</b></label>
-        <div class="row" style="margin-top:6px"><input type="text" id="proKey" autocomplete="email" spellcheck="false" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
-        <p id="proMsg" aria-live="polite"></p>
+        <p style="margin-top:6px">Secure checkout by Whop, a payment company. Card, Apple Pay or PayPal. Cancel on Whop before the free month is up and you pay nothing.</p>
+        <div class="unlockBox">
+          <label for="proKey"><b>Already bought? Enter the email you paid with, or a gift code.</b></label>
+          <div class="row" style="margin-top:6px"><input type="text" id="proKey" autocomplete="email" spellcheck="false" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button type="button" class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
+          <p id="proMsg" aria-live="polite"></p>
+        </div>
       </div>
     </div>
   </section>
 
   <section class="card" aria-labelledby="hData">
-    <h3 id="hData">Your log stays on this device</h3>
+    <h2 id="hData">Your log stays on this device</h2>
     <p>Nothing you type is uploaded. It's saved in this browser, so it's here next time you open the page on this phone or computer. Clearing the browser's site data erases it, so make a backup file now and then.</p>
-    <div class="row" style="margin-top:8px"><button class="btn plain" id="btnCsv">Export CSV</button><button class="btn plain" id="btnBackup">Download a backup file</button><label class="btn plain" for="restoreFile" style="font-weight:700">Open a backup file</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn plain" id="btnCsv">Export CSV</button><button type="button" class="btn plain" id="btnBackup">Download a backup file</button><label class="btn plain file-btn" for="restoreFile" style="font-weight:700">Open a backup file<input type="file" id="restoreFile" class="sr-only" accept=".json,application/json"></label></div>
   </section>
+</main>
 
-  <footer class="site">
+<footer class="site">
+  <div class="wrap">
     <p>BAP Log is made by Sam's Bench · <a href="https://samsbench.com/">All tools at samsbench.com</a>. It isn't run by any club: your BAP chair decides points and what counts.</p>
     <p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p>
-  </footer>
-</main>
+  </div>
+</footer>
 <div id="printArea"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -1813,7 +1829,7 @@ function renderReport(){
   if(!sp.fry) miss.push('the fry count');
   if(!sp.witness && c.witness) miss.push('a witness (your club asks for one)');
   $('repMiss').innerHTML = miss.length ? '<p class="miss">Most clubs will also want ' + miss.map(esc).join(', ') + '.</p>' : '';
-  $('repTable').innerHTML = rows.map(function(r, i){ return '<tr><td class="k">' + esc(r[0]) + '</td><td class="v">' + esc(r[1]).replace(/\n/g, '<br>') + '</td><td class="c"><button class="btn plain small" data-copy="' + i + '" aria-label="Copy ' + esc(r[0]) + '">Copy</button></td></tr>'; }).join('');
+  $('repTable').innerHTML = rows.map(function(r, i){ return '<tr><th scope="row" class="k">' + esc(r[0]) + '</th><td class="v">' + esc(r[1]).replace(/\n/g, '<br>') + '</td><td class="c"><button type="button" class="btn plain small" data-copy="' + i + '" aria-label="Copy ' + esc(r[0]) + '">Copy</button></td></tr>'; }).join('');
   var link = c.form || ''; $('formLink').hidden = !/^https:\/\//.test(link); if(link) $('formLink').href = link;
   $('btnMarkSent').hidden = sp.state !== 'open';
 }
